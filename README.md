@@ -6,208 +6,120 @@
   <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker"/>
 </p>
 
-# 🤖 Agentic Commerce Engine
+# Agentic Commerce Engine
 
-> **Plateforme permettant aux agents IA (ChatGPT, Claude, Gemini) d'interagir avec les boutiques Shopify via les protocoles MCP, UCP et A2A.**
-
-[![CI/CD](https://github.com/lanckmann/agentic-first/actions/workflows/ci.yml/badge.svg)](https://github.com/lanckmann/agentic-first/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+> Plateforme permettant aux agents IA (ChatGPT, Claude, Gemini) d'interagir avec les boutiques Shopify via les protocoles MCP, UCP et A2A.
 
 ---
 
-## 📋 Table des Matières
+## Fonctionnalites
 
-- [Fonctionnalités](#-fonctionnalités)
-- [Architecture](#-architecture)
-- [Installation](#-installation)
-- [Configuration](#-configuration)
-- [Démarrage Rapide](#-démarrage-rapide)
-- [API Endpoints](#-api-endpoints)
-- [Outils MCP](#-outils-mcp)
-- [Tests](#-tests)
-- [Déploiement](#-déploiement)
-- [Sécurité](#-sécurité)
-- [Licence](#-licence)
-
----
-
-## ✨ Fonctionnalités
-
-| Fonctionnalité | Description |
+| Fonctionnalite | Description |
 |----------------|-------------|
-| 🔌 **MCP Server** | Protocole Model Context Protocol pour agents IA (multi-tenant) |
-| 🛒 **UCP Compliance** | Universal Commerce Protocol (catalog, checkout, order) |
-| 🤝 **A2A Messaging** | Communication Agent-to-Agent |
-| 🔐 **OAuth 2.0 + PKCE** | Authentification sécurisée avec rate limiting |
-| 🏪 **Shopify Integration** | Admin API + Storefront API + App Bridge v3 |
-| 🧠 **Semantic Engine** | Normalisation IA des produits via Claude |
-| 💰 **Shopify Billing** | 4 plans : Free, Starter ($9.99), Growth ($23.99), Enterprise ($99.99) |
-| 📊 **AI Attribution** | Tracking des ventes via UTM params |
-| 💳 **AP2 Payments** | Agent Payment Protocol avec anti-rejeu (Shopify Payments) |
-| 📱 **Dashboard Polaris** | Interface marchand React embarquée dans Shopify Admin |
-| 📡 **Feed Generation** | llms.txt + OpenAI JSON feeds |
-| 🏢 **Merchant Registry** | Multi-tenant credential management + session binding |
-| 🔍 **Catalog Auditor** | Enrichissement sémantique automatique post-onboarding |
-| � **Redis Catalog Provider** | Recherche catalogue indexée Redis |
-| 🛍️ **Shopify Billing API** | Gestion abonnements 4 niveaux |
-| �🛡️ **GDPR Compliance** | Webhooks data request/redact |
+| **MCP Server** | Model Context Protocol pour agents IA (multi-tenant, 12+ outils) |
+| **UCP Compliance** | Universal Commerce Protocol (catalog, checkout, order) |
+| **A2A Messaging** | Communication Agent-to-Agent |
+| **OAuth 2.0 + PKCE** | Authentification securisee avec rate limiting |
+| **Shopify Integration** | Admin API + Storefront API + App Bridge v3 |
+| **Semantic Engine** | Normalisation IA des produits via Claude |
+| **Recommendation Engine** | Hybrid scoring, A/B testing, cold start, explainability |
+| **Shopify Billing** | 4 plans : Free, Starter, Growth, Enterprise |
+| **AI Attribution** | Tracking des ventes via UTM params |
+| **AP2 Payments** | Agent Payment Protocol avec anti-rejeu |
+| **Dashboard Polaris** | Interface marchand React embarquee dans Shopify Admin |
+| **Feed Generation** | llms.txt + OpenAI JSON feeds |
+| **Observability** | OpenTelemetry + Grafana dashboards + alerting |
+| **Security** | Pre-commit secret detection, gitleaks CI, CSRF, Helmet |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
-┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│   Agent IA      │────▶│   MCP Server     │────▶│  Shopify API    │
-│ (ChatGPT/Claude)│◀────│   (Express)      │◀────│ (Admin/Storefront)
-└─────────────────┘     └──────────────────┘     └─────────────────┘
-        │                       │                        │
-        │                       ▼                        │
-        │               ┌──────────────┐                 │
-        │               │    Redis     │                 │
-        │               │  (Sessions)  │                 │
-        │               └──────────────┘                 │
-        │                       │                        │
-        ▼                       ▼                        ▼
-┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│  Theme Script   │────▶│ Order Webhook    │────▶│ Billing Service │
-│ (Attribution)   │     │ (AI Detection)   │     │ (Commissions)   │
-└─────────────────┘     └──────────────────┘     └─────────────────┘
+                    Agent IA                          Shopify API
+               (ChatGPT/Claude)                  (Admin/Storefront)
+                      |                                  |
+                      v                                  v
+              +---------------+                 +----------------+
+              |  MCP Server   |<--------------->| Shopify Client |
+              |  (Express 5)  |                 | (GraphQL)      |
+              +---------------+                 +----------------+
+                 |         |
+                 v         v
+          +---------+  +------------+
+          | Redis   |  | PostgreSQL |
+          | (Cache, |  | (Prisma)   |
+          | Search) |  |            |
+          +---------+  +------------+
+                 |
+                 v
+          +------------------+
+          | Recommendation   |
+          | Engine (Hybrid   |
+          | scoring + A/B)   |
+          +------------------+
 ```
 
-> 📖 Voir [ARCHITECTURE.md](./ARCHITECTURE.md) pour la documentation technique complète.
+> Voir [ARCHITECTURE.md](./ARCHITECTURE.md) pour la documentation technique complete.
 
 ---
 
-## 📦 Installation
+## Installation
 
-### Prérequis
+### Prerequis
 
 - **Node.js** 20+
-- **Redis** (optionnel pour dev, requis pour production)
-- **Compte Shopify Partner** avec une app créée
-- **Clé API Anthropic** (Claude)
+- **PostgreSQL** 16+
+- **Redis Stack** (avec RediSearch)
+- **Compte Shopify Partner**
+- **Cle API Anthropic** (Claude)
 
-### Installation
+### Setup
 
 ```bash
-# Cloner le repo
-git clone https://github.com/lanckmann/agentic-first.git
-cd agentic-first
+git clone https://github.com/lanckmann/agentic-commerce-engine.git
+cd agentic-commerce-engine
 
-# Installer les dépendances backend
+# Dependencies
 npm install
-
-# Installer les dépendances frontend
 cd frontend && npm install && cd ..
-```
 
----
-
-## ⚙️ Configuration
-
-### 1. Créer le fichier `.env`
-
-```bash
+# Configuration
 cp .env.example .env
-```
+# Editer .env avec vos cles
 
-### 2. Variables d'environnement
+# Base de donnees
+npx prisma generate
+npx prisma migrate dev
 
-```env
-# ═══════════════════════════════════════════
-# SHOPIFY (Obligatoire)
-# ═══════════════════════════════════════════
-SHOPIFY_STORE_DOMAIN=your-store.myshopify.com
-SHOPIFY_ACCESS_TOKEN=shpat_xxxxx
-SHOPIFY_API_KEY=xxxxx
-SHOPIFY_API_SECRET=xxxxx
-
-# ═══════════════════════════════════════════
-# ANTHROPIC (Obligatoire)
-# ═══════════════════════════════════════════
-ANTHROPIC_API_KEY=sk-ant-xxxxx
-
-# ═══════════════════════════════════════════
-# REDIS (Recommandé)
-# ═══════════════════════════════════════════
-REDIS_URL=redis://localhost:6379
-
-# ═══════════════════════════════════════════
-# SÉCURITÉ
-# ═══════════════════════════════════════════
-ALLOWED_ORIGINS=https://chatgpt.com,https://claude.ai
-NODE_ENV=development
-PORT=3000
-
-# ═══════════════════════════════════════════
-# MCP API KEY (Obligatoire en production)
-# ═══════════════════════════════════════════
-MCP_API_KEY=your-secret-mcp-api-key
-```
-
----
-
-## 🚀 Démarrage Rapide
-
-### Développement
-
-```bash
-# Build frontend
-cd frontend && npm run build && cd ..
-
-# Lancer le serveur
+# Demarrage
 npm run dev
-```
-
-Le serveur démarre sur `http://localhost:3000`
-
-### Production
-
-```bash
-# Build complet
-npm run build
-
-# Démarrer
-npm start
 ```
 
 ### Docker
 
 ```bash
-# Build image
-docker build -t agentic-commerce .
-
-# Run
-docker run -p 3000:3000 --env-file .env agentic-commerce
+docker-compose -f docker-compose.dev.yml up -d
 ```
 
 ---
 
-## 📡 API Endpoints
+## API Endpoints
 
 ### Health & Discovery
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /health` | Health check |
-| `GET /.well-known/ucp` | UCP capabilities manifest |
-| `GET /.well-known/oauth-authorization-server` | OAuth discovery |
+| `GET /health` | Liveness check (Redis + PostgreSQL) |
+| `GET /health/ready` | Readiness probe (migrations) |
+| `GET /health/detailed` | Diagnostics complets (latences, memoire) |
 
 ### MCP (Model Context Protocol)
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /mcp/sse` | Connexion SSE temps réel |
+| `GET /mcp/sse` | Connexion SSE temps reel |
 | `POST /mcp/message` | Messages MCP (rate limited 100/min) |
-
-### OAuth 2.0
-
-| Endpoint | Description |
-|----------|-------------|
-| `GET /authorize` | Authorization (rate limited 10/min) |
-| `POST /token` | Token exchange (rate limited 10/min) |
-| `GET /userinfo` | Infos utilisateur |
 
 ### Feeds IA
 
@@ -216,174 +128,81 @@ docker run -p 3000:3000 --env-file .env agentic-commerce
 | `GET /llms.txt` | Feed texte pour LLMs |
 | `GET /feeds/openai-products.json` | Feed JSON OpenAI |
 
-### Dashboard
+---
 
-| Endpoint | Description |
-|----------|-------------|
-| `GET /` | Dashboard Polaris (SPA) |
-| `GET /api/dashboard/stats` | Stats ROI (protégé) |
-| `GET /api/billing/callback` | Callback confirmation facturation |
+## Outils MCP
+
+12+ outils disponibles, tous multi-tenant via `merchant_domain` :
+
+- `search_catalog` - Recherche produits avec recommendation et explainability
+- `search_by_intent` - Recherche semantique par intention
+- `create_checkout_session` - Creation panier
+- `complete_checkout` - Finalisation achat
+- `list_active_promotions` - Promotions actives
+- `get_product_facts` - Metadonnees produit
+- `get_order_status` - Suivi commande
+- `get_shipping_policy` / `get_return_policy` - Politiques
+- `reindex_catalog` - Reindexation recherche
+- `get_search_stats` - Analytiques recherche
+- `write_metafields` - Metafields Shopify
 
 ---
 
-## 🔧 Outils MCP
+## Tests
 
-Tous les outils requièrent `merchant_domain` pour le support multi-tenant :
-
-### `search_catalog`
-```json
-{
-  "merchant_domain": "mystore.myshopify.com",
-  "query": "chaussures running",
-  "max_results": 10,
-  "price_min": 50,
-  "price_max": 200
-}
-```
-
-### `create_checkout_session`
-```json
-{
-  "merchant_domain": "mystore.myshopify.com",
-  "line_items": [
-    { "variant_id": "gid://shopify/ProductVariant/456", "quantity": 1 }
-  ],
-  "discount_codes": ["SAVE10"]
-}
-```
-
-### `complete_checkout`
-```json
-{
-  "merchant_domain": "mystore.myshopify.com",
-  "checkout_id": "gid://shopify/DraftOrder/789",
-  "credential": { "token": "pm_xxx", "token_type": "shopify_payments" },
-  "idempotency_key": "unique-request-id"
-}
-```
-
-### `list_active_promotions`
-```json
-{
-  "merchant_domain": "mystore.myshopify.com"
-}
+```bash
+npm run test:unit          # Tests unitaires (1200+)
+npm run test:api           # Tests API
+npm run test:integration   # Tests integration
+npm run test:contract      # Tests de contrat MCP/UCP
+npm run test:e2e           # Tests E2E (Playwright)
+npm run test:coverage      # Couverture
+npm run test:perf:smoke    # Performance smoke test (k6)
 ```
 
 ---
 
-## 🧪 Tests
+## Observability
 
-```bash
-# Tests unitaires
-npm run test:unit
+Stack Grafana Cloud avec 3 dashboards pre-configures :
 
-# Tests API
-npm run test:api
+- **Operations** : request rate, error rate, latency p50/p95/p99, infra health
+- **Business** : MCP calls, checkout funnel, revenue, recommendations
+- **Security** : rate limits, auth failures, injection blocks
 
-# Tous les tests Vitest
-npm run test
-
-# Tests E2E (Playwright)
-npm run test:e2e
-
-# Couverture
-npm run test:coverage
-
-# Tous les tests
-npm run test:all
-```
-
-> 📖 Voir [TESTING.md](./TESTING.md) pour le guide complet des tests.
+Dashboards importables depuis `grafana/dashboards/`.
 
 ---
 
-## � Déploiement
-
-### Railway (Recommandé)
-
-```bash
-npm i -g @railway/cli
-railway login
-railway init
-railway up
-```
-
-### Fly.io
-
-```bash
-fly launch
-fly deploy
-```
-
-### Docker
-
-```bash
-docker build -t agentic-commerce .
-docker run -d -p 3000:3000 --env-file .env agentic-commerce
-```
-
----
-
-## � Sécurité
+## Securite
 
 | Composant | Protection |
 |-----------|------------|
+| **Pre-commit** | Detection automatique de secrets (shpss_, sk-ant_, etc.) |
+| **CI** | Gitleaks scanning sur chaque PR |
 | **OAuth** | PKCE + allowlist clients + rate limiting |
 | **Paiements** | Shopify Payments + anti-rejeu Redis |
-| **Multi-Tenant** | `merchant_domain` obligatoire |
-| **API** | `validateAuthenticatedSession()` |
-| **Logs** | Pino avec redaction PII |
-| **HTTP** | Helmet (CSP, HSTS, X-Frame-Options) |
-| **MCP API Key** | Obligatoire en production, comparaison constant-time |
-| **Webhooks** | Vérification signature HMAC-SHA256 + dédup atomique Redis |
-| **Merchant Registry** | Session binding Redis, agent allowlist |
-| **GDPR** | Webhooks Shopify obligatoires |
+| **API** | MCP API Key, constant-time compare, merchant auth |
+| **HTTP** | Helmet (CSP, HSTS), CSRF double-submit cookie |
+| **GDPR** | Webhooks data request/redact |
 
 ---
 
-## 📊 Facturation
+## Stack Technique
 
-| Plan | Prix |
-|------|------|
-| **Free** | Gratuit |
-| **Starter** | $9.99/mois |
-| **Growth** | $23.99/mois |
-| **Enterprise** | $99.99/mois |
-
-Tous les plans via Shopify Billing API
-
----
-
-## �️ Stack Technique
-
-### Backend
-- **Runtime** : Node.js 20
-- **Framework** : Express 5
-- **Language** : TypeScript
-- **Database** : Redis (sessions, cache)
-- **APIs** : Shopify Admin/Storefront/Billing, Anthropic Claude
-- **Services** : Merchant Registry, Catalog Auditor, Redis Catalog Provider
-
-### Frontend
-- **Framework** : React 18
-- **Design System** : Shopify Polaris 13
-- **Integration** : App Bridge v3
-- **Build** : Vite
-
-### DevOps
-- **CI/CD** : GitHub Actions
-- **Container** : Docker
-- **Hosting** : Railway / Fly.io
+| Layer | Technologies |
+|-------|-------------|
+| **Runtime** | Node.js 20, Express 5, TypeScript |
+| **Database** | PostgreSQL 16 (Prisma), Redis Stack (RediSearch) |
+| **AI** | Anthropic Claude, OpenTelemetry |
+| **Frontend** | React 18, Shopify Polaris 13, App Bridge v3, Vite |
+| **Testing** | Vitest, Playwright, k6 |
+| **CI/CD** | GitHub Actions, Docker |
+| **Hosting** | Railway / Fly.io |
+| **Observability** | OpenTelemetry, Grafana Cloud (Tempo, Mimir, Loki) |
 
 ---
 
-## 📄 Licence
+## Licence
 
-Ce projet est sous licence **MIT**. Voir le fichier [LICENSE](./LICENSE) pour plus de détails.
-
----
-
-<p align="center">
-  <strong>Built with ❤️ by AgenFirst</strong>
-</p>
-
+Ce projet est sous licence **MIT**.
