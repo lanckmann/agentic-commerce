@@ -11,8 +11,28 @@ frontend/dist/
 .env.local
 .env.*.local
 
-# Deployment docs (sensitive)
+# Documentation & audit files (kept locally only)
 DEPLOYMENT.md
+*.docx
+docs/
+API.md
+AUDIT_*.md
+CHANGELOG.md
+CONTRIBUTING.md
+FEATURE_PRIORITIZATION.md
+LINTING_SETUP.md
+README.dev.md
+SECURITY.md
+TESTING.md
+UX_*.md
+actionResult.md
+app-store-assets/*.md
+frontend/src/API_INTEGRATION_GUIDE.md
+landing/README.md
+src/repositories/ARCHITECTURE.md
+tests/performance/README.md
+observability/*.md
+.github/SECURITY_SETUP_GUIDE.md
 
 # Logs
 *.log
