@@ -1,0 +1,327 @@
+// Prisma Schema for Agentic Commerce Engine
+// PostgreSQL for durable data, Redis remains for cache/queues
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MERCHANTS - Core multi-tenant entity
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Merchant {
+  id                    String   @id @default(cuid())
+  storeDomain           String   @unique @map("store_domain")
+  
+  // Encrypted credentials (AES-256-GCM, same encryption as before)
+  encryptedAccessToken  String   @map("encrypted_access_token")
+  encryptedStorefrontToken String? @map("encrypted_storefront_token")
+  apiVersion            String?  @map("api_version")
+  
+  // Authorization
+  authorizedAgentIds    String[] @map("authorized_agent_ids")
+  enabled               Boolean  @default(true)
+  
+  // Billing
+  billingPlan           String   @default("free") @map("billing_plan")
+  billingStatus         String   @default("active") @map("billing_status")
+  
+  // Timestamps
+  registeredAt          DateTime @default(now()) @map("registered_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+  
+  // Relations
+  auditLogs             AuditLog[]
+  analyticsEvents       AnalyticsEvent[]
+  apiKeys               ApiKey[]
+  oauthSessions         OAuthSession[]
+  billingRecords        BillingRecord[]
+  lifecycleMetrics      MerchantLifecycle?
+  
+  @@index([storeDomain])
+  @@index([billingPlan])
+  @@index([enabled])
+  @@map("merchants")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AUDIT LOGS - Compliance & security events (90-day retention)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  
+  // Event identification
+  action        String   // e.g., "auth.login", "apikey.create", "mcp.tool_call"
+  severity      String   // "info" | "warning" | "error" | "critical"
+  
+  // Multi-tenant scope
+  merchantId    String   @map("merchant_id")
+  merchant      Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  
+  // Actor information
+  actor         String   // Who did it: merchant domain, agent ID, API key prefix, "system"
+  actorType     String   @map("actor_type") // "merchant" | "agent" | "apikey" | "system" | "customer"
+  
+  // Resource affected
+  resource      String?  // What was affected (e.g., "merchant_credentials", "mcp_tool")
+  resourceId    String?  @map("resource_id")
+  
+  // Context
+  details       Json?    // Flexible JSON for action-specific data
+  ip            String?
+  userAgent     String?  @map("user_agent")
+  
+  // Outcome
+  success       Boolean
+  errorMessage  String?  @map("error_message")
+  
+  // Integrity
+  integrityHash String?  @map("integrity_hash") // HMAC-SHA256 for tamper detection
+  
+  // Timestamps
+  timestamp     DateTime @default(now())
+  
+  @@index([merchantId, timestamp(sort: Desc)])
+  @@index([action, timestamp(sort: Desc)])
+  @@index([severity, timestamp(sort: Desc)])
+  @@index([actor, timestamp(sort: Desc)])
+  @@index([timestamp(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ANALYTICS EVENTS - AI funnel tracking
+// ─────────────────────────────────────────────────────────────────────────────
+
+model AnalyticsEvent {
+  id            String   @id @default(cuid())
+  
+  // Multi-tenant scope
+  merchantId    String   @map("merchant_id")
+  merchant      Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  
+  // Event type
+  eventType     String   @map("event_type") // "ai_view" | "ai_cart" | "ai_order" | "reco_shown" | "reco_cart" | "reco_converted"
+  
+  // Event data
+  agentId       String?  @map("agent_id")
+  productId     String?  @map("product_id")
+  sessionId     String?  @map("session_id")
+  
+  // Monetary data (for orders)
+  revenue       Decimal? @db.Decimal(12, 2)
+  currency      String?  @db.VarChar(3)
+  
+  // Context
+  query         String?  // Search query for recommendation events
+  details       Json?    // Additional event-specific data
+  
+  // Timestamps
+  timestamp     DateTime @default(now())
+  dateKey       String   @map("date_key") // "YYYY-MM-DD" for efficient daily aggregation
+  
+  @@index([merchantId, eventType, dateKey])
+  @@index([merchantId, dateKey])
+  @@index([eventType, dateKey])
+  @@index([productId, dateKey])
+  @@index([agentId, dateKey])
+  @@index([timestamp(sort: Desc)])
+  @@map("analytics_events")
+}
+
+// Daily aggregated stats for fast dashboard queries
+model AnalyticsDailySummary {
+  id            String   @id @default(cuid())
+  
+  merchantId    String   @map("merchant_id")
+  dateKey       String   @map("date_key") // "YYYY-MM-DD"
+  
+  // Funnel metrics
+  aiViews       Int      @default(0) @map("ai_views")
+  aiCarts       Int      @default(0) @map("ai_carts")
+  aiOrders      Int      @default(0) @map("ai_orders")
+  
+  // Revenue
+  revenue       Decimal  @default(0) @db.Decimal(12, 2)
+  currency      String   @default("USD") @db.VarChar(3)
+  
+  // Recommendation metrics
+  recoShown     Int      @default(0) @map("reco_shown")
+  recoCarted    Int      @default(0) @map("reco_carted")
+  recoConverted Int      @default(0) @map("reco_converted")
+  
+  // Timestamps
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  
+  @@unique([merchantId, dateKey])
+  @@index([merchantId, dateKey(sort: Desc)])
+  @@map("analytics_daily_summaries")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MERCHANT LIFECYCLE - Time-to-first-value metrics
+// ─────────────────────────────────────────────────────────────────────────────
+
+model MerchantLifecycle {
+  id                    String    @id @default(cuid())
+  
+  merchantId            String    @unique @map("merchant_id")
+  merchant              Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  
+  installedAt           DateTime  @map("installed_at")
+  firstAiOrderAt        DateTime? @map("first_ai_order_at")
+  timeToFirstValueHours Float?    @map("time_to_first_value_hours")
+  
+  // Additional lifecycle events
+  firstProductEnrichedAt DateTime? @map("first_product_enriched_at")
+  firstAgentConnectedAt  DateTime? @map("first_agent_connected_at")
+  
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  
+  @@index([installedAt(sort: Desc)])
+  @@index([firstAiOrderAt])
+  @@map("merchant_lifecycles")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// API KEYS - Developer portal keys
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ApiKey {
+  id                String    @id @default(cuid())
+  
+  // Multi-tenant scope
+  merchantId        String    @map("merchant_id")
+  merchant          Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  
+  // Key identification
+  name              String
+  description       String?
+  keyPrefix         String    @map("key_prefix") // First 12 chars for display
+  keyHash           String    @map("key_hash")   // Scrypt hash of full key
+  lookupHash        String    @unique @map("lookup_hash") // SHA-256 for fast lookup
+  
+  // Permissions
+  scopes            String[]  // ["catalog:read", "checkout:create", etc.]
+  rateLimitPerMinute Int      @default(60) @map("rate_limit_per_minute")
+  
+  // Status
+  revoked           Boolean   @default(false)
+  revokedAt         DateTime? @map("revoked_at")
+  expiresAt         DateTime? @map("expires_at")
+  
+  // Usage stats
+  totalRequests     Int       @default(0) @map("total_requests")
+  lastUsedAt        DateTime? @map("last_used_at")
+  
+  // Timestamps
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  
+  // Relations
+  usageLogs         ApiKeyUsageLog[]
+  
+  @@index([merchantId])
+  @@index([lookupHash])
+  @@index([revoked, expiresAt])
+  @@map("api_keys")
+}
+
+model ApiKeyUsageLog {
+  id        String   @id @default(cuid())
+  
+  apiKeyId  String   @map("api_key_id")
+  apiKey    ApiKey   @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  
+  scope     String
+  timestamp DateTime @default(now())
+  
+  @@index([apiKeyId, timestamp(sort: Desc)])
+  @@map("api_key_usage_logs")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// OAUTH SESSIONS - Shopify OAuth offline tokens
+// ─────────────────────────────────────────────────────────────────────────────
+
+model OAuthSession {
+  id                String    @id // Shopify session ID
+  
+  // Multi-tenant scope
+  merchantId        String    @map("merchant_id")
+  merchant          Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  
+  shop              String
+  state             String
+  isOnline          Boolean   @map("is_online")
+  scope             String?
+  
+  // Encrypted access token (same encryption as merchant credentials)
+  encryptedAccessToken String? @map("encrypted_access_token")
+  
+  // Online session info (JSON)
+  onlineAccessInfo  Json?     @map("online_access_info")
+  
+  // Expiration
+  expiresAt         DateTime? @map("expires_at")
+  
+  // Timestamps
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  
+  @@index([merchantId])
+  @@index([shop])
+  @@index([expiresAt])
+  @@map("oauth_sessions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BILLING RECORDS - Subscription & usage tracking
+// ─────────────────────────────────────────────────────────────────────────────
+
+model BillingRecord {
+  id                String   @id @default(cuid())
+  
+  // Multi-tenant scope
+  merchantId        String   @map("merchant_id")
+  merchant          Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  
+  // Record type
+  recordType        String   @map("record_type") // "subscription" | "usage" | "plan_change"
+  
+  // Plan info
+  planSlug          String   @map("plan_slug")
+  planName          String   @map("plan_name")
+  
+  // Billing period
+  periodStart       DateTime @map("period_start")
+  periodEnd         DateTime @map("period_end")
+  
+  // Amounts
+  amount            Decimal  @db.Decimal(10, 2)
+  currency          String   @default("USD") @db.VarChar(3)
+  
+  // Usage metrics (for usage records)
+  aiOrderCount      Int?     @map("ai_order_count")
+  attributedRevenue Decimal? @map("attributed_revenue") @db.Decimal(12, 2)
+  
+  // Shopify billing reference
+  shopifyChargeId   String?  @map("shopify_charge_id")
+  
+  // Status
+  status            String   @default("pending") // "pending" | "confirmed" | "failed"
+  
+  // Timestamps
+  createdAt         DateTime @default(now()) @map("created_at")
+  
+  @@index([merchantId, periodStart(sort: Desc)])
+  @@index([recordType, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("billing_records")
+}

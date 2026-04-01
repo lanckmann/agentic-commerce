@@ -1,0 +1,135 @@
+# Grafana Notification Policy Configuration
+# Configure routing of alerts to different contact points based on severity
+
+apiVersion: 1
+
+policies:
+  - orgId: 1
+    receiver: default-receiver
+    group_by:
+      - alertname
+      - service
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h
+    routes:
+      # Critical alerts -> PagerDuty + Slack
+      - receiver: pagerduty-critical
+        matchers:
+          - severity = critical
+        group_wait: 10s
+        group_interval: 1m
+        repeat_interval: 1h
+        continue: true
+
+      # Warning alerts -> Slack only
+      - receiver: slack-warnings
+        matchers:
+          - severity = warning
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 4h
+
+      # Redis/Database specific -> dedicated channel
+      - receiver: slack-infrastructure
+        matchers:
+          - component =~ "redis|postgres"
+        group_wait: 10s
+        group_interval: 1m
+        repeat_interval: 2h
+
+# ═══════════════════════════════════════════════════════════════════
+# Contact Points (Templates)
+# Configure these in Grafana UI: Alerting > Contact points
+# ═══════════════════════════════════════════════════════════════════
+
+contactPoints:
+  - orgId: 1
+    name: default-receiver
+    receivers:
+      - uid: email-default
+        type: email
+        settings:
+          addresses: oncall@example.com
+          singleEmail: true
+        disableResolveMessage: false
+
+  - orgId: 1
+    name: pagerduty-critical
+    receivers:
+      - uid: pagerduty-agentic
+        type: pagerduty
+        settings:
+          integrationKey: "${PAGERDUTY_INTEGRATION_KEY}"
+          severity: critical
+          class: agentic-commerce
+          component: "{{ .Labels.component }}"
+          group: "{{ .Labels.service }}"
+        disableResolveMessage: false
+
+  - orgId: 1
+    name: slack-warnings
+    receivers:
+      - uid: slack-warnings
+        type: slack
+        settings:
+          url: "${SLACK_WEBHOOK_URL}"
+          recipient: "#agentic-alerts"
+          username: "Grafana Alerts"
+          icon_emoji: ":warning:"
+          title: |
+            {{ if eq .Status "firing" }}🔥{{ else }}✅{{ end }} {{ .CommonLabels.alertname }}
+          text: |
+            {{ range .Alerts }}
+            *Status:* {{ .Status | title }}
+            *Severity:* {{ .Labels.severity }}
+            *Summary:* {{ .Annotations.summary }}
+            *Description:* {{ .Annotations.description }}
+            {{ if .Annotations.runbook_url }}*Runbook:* {{ .Annotations.runbook_url }}{{ end }}
+            {{ end }}
+        disableResolveMessage: false
+
+  - orgId: 1
+    name: slack-infrastructure
+    receivers:
+      - uid: slack-infra
+        type: slack
+        settings:
+          url: "${SLACK_WEBHOOK_URL}"
+          recipient: "#infrastructure-alerts"
+          username: "Grafana Infrastructure"
+          icon_emoji: ":database:"
+          title: |
+            {{ if eq .Status "firing" }}🚨{{ else }}✅{{ end }} Infrastructure: {{ .CommonLabels.alertname }}
+          text: |
+            {{ range .Alerts }}
+            *Component:* {{ .Labels.component }}
+            *Status:* {{ .Status | title }}
+            *Description:* {{ .Annotations.description }}
+            {{ end }}
+        disableResolveMessage: false
+
+# ═══════════════════════════════════════════════════════════════════
+# Message Templates
+# ═══════════════════════════════════════════════════════════════════
+
+templates:
+  - orgId: 1
+    name: slack-alert-template
+    template: |
+      {{ define "slack.agentic.title" }}
+      {{ if eq .Status "firing" }}🔥 ALERT{{ else }}✅ RESOLVED{{ end }}: {{ .CommonLabels.alertname }}
+      {{ end }}
+
+      {{ define "slack.agentic.text" }}
+      {{ range .Alerts }}
+      *Service:* {{ .Labels.service }}
+      *Severity:* {{ .Labels.severity }}
+      *Summary:* {{ .Annotations.summary }}
+      *Description:* {{ .Annotations.description }}
+      *Started:* {{ .StartsAt.Format "2006-01-02 15:04:05 MST" }}
+      {{ if .EndsAt }}*Ended:* {{ .EndsAt.Format "2006-01-02 15:04:05 MST" }}{{ end }}
+      {{ if .Annotations.runbook_url }}*Runbook:* <{{ .Annotations.runbook_url }}|View Runbook>{{ end }}
+      ---
+      {{ end }}
+      {{ end }}

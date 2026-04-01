@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agentic Commerce Engine - A2A Messaging</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+            background-color: #f5f7fa;
+            width: 1600px;
+            height: 900px;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 256px;
+            background-color: #2c2c3e;
+            color: white;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .sidebar-logo {
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 30px;
+            color: #6c63ff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+        }
+
+        .sidebar-menu li {
+            margin-bottom: 12px;
+        }
+
+        .sidebar-menu a {
+            color: rgba(255, 255, 255, 0.7);
+            text-decoration: none;
+            font-size: 14px;
+            display: block;
+            padding: 8px 12px;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .sidebar-menu a:hover,
+        .sidebar-menu a.active {
+            background-color: #6c63ff;
+            color: white;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: #f5f7fa;
+        }
+
+        .header {
+            background-color: white;
+            border-bottom: 1px solid #e0e0e6;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            color: #1a1a2e;
+            font-weight: 600;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .user-badge {
+            background-color: #6c63ff;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .messaging-container {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 0;
+            background-color: white;
+        }
+
+        .conversations-list {
+            border-right: 1px solid #e0e0e6;
+            padding: 20px;
+            overflow-y: auto;
+            background-color: #fafafc;
+        }
+
+        .search-conversations {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #e0e0e6;
+            border-radius: 6px;
+            font-size: 12px;
+            margin-bottom: 16px;
+        }
+
+        .conversation-item {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+
+        .conversation-item:hover {
+            background-color: #f0f0f8;
+        }
+
+        .conversation-item.active {
+            background-color: #f0e8ff;
+            border-color: #6c63ff;
+        }
+
+        .conversation-agent {
+            font-size: 12px;
+            font-weight: 600;
+            color: #1a1a2e;
+            margin-bottom: 4px;
+        }
+
+        .conversation-preview {
+            font-size: 11px;
+            color: #999;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        .conversation-time {
+            font-size: 10px;
+            color: #ccc;
+            margin-top: 4px;
+        }
+
+        .conversation-badge {
+            display: inline-block;
+            background-color: #6c63ff;
+            color: white;
+            border-radius: 10px;
+            width: 18px;
+            height: 18px;
+            font-size: 10px;
+            font-weight: 600;
+            text-align: center;
+            line-height: 18px;
+            float: right;
+            margin-top: 4px;
+        }
+
+        .chat-area {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            border-bottom: 1px solid #e0e0e6;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-agent-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .agent-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6c63ff 0%, #9f92ff 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+        }
+
+        .agent-details h3 {
+            font-size: 13px;
+            color: #1a1a2e;
+            font-weight: 600;
+        }
+
+        .agent-status {
+            font-size: 11px;
+            color: #10b981;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .message.sent {
+            justify-content: flex-end;
+        }
+
+        .message-bubble {
+            max-width: 60%;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .message.received .message-bubble {
+            background-color: #f0f0f8;
+            color: #1a1a2e;
+            border-bottom-left-radius: 2px;
+        }
+
+        .message.sent .message-bubble {
+            background-color: #6c63ff;
+            color: white;
+            border-bottom-right-radius: 2px;
+        }
+
+        .message-time {
+            font-size: 10px;
+            color: #999;
+            align-self: flex-end;
+        }
+
+        .chat-input-area {
+            border-top: 1px solid #e0e0e6;
+            padding: 16px 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .message-input {
+            flex: 1;
+            padding: 10px 12px;
+            border: 1px solid #e0e0e6;
+            border-radius: 6px;
+            font-size: 12px;
+            resize: none;
+            max-height: 60px;
+        }
+
+        .send-button {
+            padding: 10px 16px;
+            background-color: #6c63ff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .send-button:hover {
+            background-color: #5a51e0;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-logo">
+            <span>⚡</span>
+            <span>ACE</span>
+        </div>
+        <ul class="sidebar-menu">
+            <li><a href="#">Dashboard</a></li>
+            <li><a href="#">Analytics</a></li>
+            <li><a href="#">Templates</a></li>
+            <li><a href="#">Loyalty</a></li>
+            <li><a href="#" class="active">A2A Messaging</a></li>
+            <li><a href="#">Billing</a></li>
+            <li><a href="#">Settings</a></li>
+            <li><a href="#">Help</a></li>
+        </ul>
+    </div>
+
+    <div class="main-content">
+        <div class="header">
+            <h1>Agentic Commerce Engine</h1>
+            <div class="header-right">
+                <span class="user-badge">AI POWERED</span>
+            </div>
+        </div>
+
+        <div class="messaging-container">
+            <div class="conversations-list">
+                <input type="text" class="search-conversations" placeholder="Search conversations..." />
+
+                <div class="conversation-item active">
+                    <div class="conversation-agent">Recommendation Bot</div>
+                    <div class="conversation-preview">Working on product suggestions...</div>
+                    <div class="conversation-time">2 min ago</div>
+                    <div class="conversation-badge">3</div>
+                </div>
+
+                <div class="conversation-item">
+                    <div class="conversation-agent">Support Agent AI</div>
+                    <div class="conversation-preview">Customer inquiry addressed</div>
+                    <div class="conversation-time">8 min ago</div>
+                </div>
+
+                <div class="conversation-item">
+                    <div class="conversation-agent">Checkout Optimizer</div>
+                    <div class="conversation-preview">Optimization analysis complete</div>
+                    <div class="conversation-time">14 min ago</div>
+                </div>
+
+                <div class="conversation-item">
+                    <div class="conversation-agent">Email Campaign Bot</div>
+                    <div class="conversation-preview">Campaign metrics updated</div>
+                    <div class="conversation-time">1 hr ago</div>
+                </div>
+
+                <div class="conversation-item">
+                    <div class="conversation-agent">Analytics Agent</div>
+                    <div class="conversation-preview">Daily report generated</div>
+                    <div class="conversation-time">2 hrs ago</div>
+                </div>
+            </div>
+
+            <div class="chat-area">
+                <div class="chat-header">
+                    <div class="chat-agent-info">
+                        <div class="agent-avatar">🤖</div>
+                        <div class="agent-details">
+                            <h3>Recommendation Bot</h3>
+                            <div class="agent-status">● Online & Processing</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chat-messages">
+                    <div class="message received">
+                        <div class="message-bubble">Analyzing customer purchase history for personalized recommendations</div>
+                        <div class="message-time">10:32 AM</div>
+                    </div>
+
+                    <div class="message sent">
+                        <div class="message-bubble">Run recommendations for premium segment</div>
+                        <div class="message-time">10:33 AM</div>
+                    </div>
+
+                    <div class="message received">
+                        <div class="message-bubble">✓ Identified 450 high-value customers. Recommended complementary products based on AI analysis. Est. revenue impact: +$3.2K</div>
+                        <div class="message-time">10:34 AM</div>
+                    </div>
+
+                    <div class="message sent">
+                        <div class="message-bubble">Excellent! Deploy recommendations to homepage</div>
+                        <div class="message-time">10:35 AM</div>
+                    </div>
+
+                    <div class="message received">
+                        <div class="message-bubble">🚀 Live on homepage. Real-time monitoring enabled. Current CTR: 12.4%</div>
+                        <div class="message-time">10:35 AM</div>
+                    </div>
+                </div>
+
+                <div class="chat-input-area">
+                    <input type="text" class="message-input" placeholder="Message Agent..." />
+                    <button class="send-button">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

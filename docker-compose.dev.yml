@@ -1,0 +1,197 @@
+# =============================================================================
+# Docker Compose - Development Environment
+# =============================================================================
+# Usage: docker compose -f docker-compose.dev.yml up
+# Or use Makefile: make dev
+# =============================================================================
+
+services:
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Redis 7 - Cache, Queues & RediSearch
+  # ─────────────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis/redis-stack:7.2.0-v10
+    container_name: agentic-redis-dev
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+      - "${REDIS_INSIGHT_PORT:-8001}:8001"
+    volumes:
+      - redis_dev_data:/data
+    environment:
+      # RDB persistence: save every 60s if at least 1 key changed
+      - REDIS_ARGS=--save 60 1 --save 300 10 --save 900 100 --maxmemory 512mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks:
+      - agentic-dev-network
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Redis Commander - GUI for debugging (port 8081)
+  # ─────────────────────────────────────────────────────────────────────────────
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: agentic-redis-commander
+    ports:
+      - "${REDIS_COMMANDER_PORT:-8081}:8081"
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+      - HTTP_USER=${REDIS_COMMANDER_USER:-admin}
+      - HTTP_PASSWORD=${REDIS_COMMANDER_PASSWORD:-admin}
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - agentic-dev-network
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # PostgreSQL - Durable Storage
+  # ─────────────────────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: agentic-postgres-dev
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agentic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agentic_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-agentic_commerce}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agentic} -d ${POSTGRES_DB:-agentic_commerce}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - agentic-dev-network
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Backend - Node.js with hot-reload (tsx watch)
+  # ─────────────────────────────────────────────────────────────────────────────
+  backend:
+    image: node:20-alpine
+    container_name: agentic-backend-dev
+    working_dir: /app
+    command: >
+      sh -c "
+        if [ ! -f .env ]; then
+          echo '📋 Copying .env.example to .env...';
+          cp .env.example .env;
+        fi &&
+        npm install &&
+        npx prisma generate &&
+        npx prisma migrate dev --skip-seed 2>/dev/null || true &&
+        npx tsx watch --clear-screen=false src/index.ts
+      "
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-agentic}:${POSTGRES_PASSWORD:-agentic_secret}@postgres:5432/${POSTGRES_DB:-agentic_commerce}?schema=public
+      - REDIS_URL=redis://redis:6379
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - SHOPIFY_API_KEY=${SHOPIFY_API_KEY:-}
+      - SHOPIFY_API_SECRET=${SHOPIFY_API_SECRET:-}
+      - SHOPIFY_APP_URL=${SHOPIFY_APP_URL:-http://localhost:3000}
+      - SHOPIFY_STORE_DOMAIN=${SHOPIFY_STORE_DOMAIN:-}
+      - SHOPIFY_ACCESS_TOKEN=${SHOPIFY_ACCESS_TOKEN:-}
+      - ENCRYPTION_SECRET=${ENCRYPTION_SECRET:-dev-encryption-secret-change-me}
+      - SESSION_SECRET=${SESSION_SECRET:-dev-session-secret-change-me}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # OpenTelemetry configuration
+      - OTEL_ENABLED=true
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
+      - OTEL_SERVICE_NAME=agentic-commerce
+      - OTEL_SAMPLING_RATE=1.0
+      - METRICS_ENABLED=true
+    volumes:
+      - .:/app
+      - backend_node_modules:/app/node_modules
+      - /app/frontend/node_modules
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - agentic-dev-network
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Jaeger - Distributed Tracing (OpenTelemetry)
+  # ─────────────────────────────────────────────────────────────────────────────
+  jaeger:
+    image: jaegertracing/all-in-one:1.53
+    container_name: agentic-jaeger-dev
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686"      # Jaeger UI
+      - "${OTEL_GRPC_PORT:-4317}:4317"        # OTLP gRPC
+      - "${OTEL_HTTP_PORT:-4318}:4318"        # OTLP HTTP
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:16686"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - agentic-dev-network
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Frontend - Vite with HMR
+  # ─────────────────────────────────────────────────────────────────────────────
+  frontend:
+    image: node:20-alpine
+    container_name: agentic-frontend-dev
+    working_dir: /app/frontend
+    command: >
+      sh -c "
+        npm install &&
+        npm run dev -- --host 0.0.0.0 --port 5173
+      "
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    environment:
+      - NODE_ENV=development
+      - VITE_API_URL=http://localhost:${BACKEND_PORT:-3000}
+    volumes:
+      - ./frontend:/app/frontend
+      - frontend_node_modules:/app/frontend/node_modules
+    depends_on:
+      - backend
+    networks:
+      - agentic-dev-network
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Volumes
+# ─────────────────────────────────────────────────────────────────────────────
+volumes:
+  redis_dev_data:
+    driver: local
+  postgres_dev_data:
+    driver: local
+  backend_node_modules:
+    driver: local
+  frontend_node_modules:
+    driver: local
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Networks
+# ─────────────────────────────────────────────────────────────────────────────
+networks:
+  agentic-dev-network:
+    name: agentic-dev-network
+    driver: bridge

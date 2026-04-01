@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+.next/
+frontend/dist/
+coverage/
+.husky/
+package-lock.json
+*.lock

@@ -1,0 +1,76 @@
+/* ─── Dashboard Compact Mode Transitions ───────────────────────────────────── */
+
+.dashboard-card {
+  transition: padding 0.25s ease, font-size 0.25s ease;
+}
+
+.dashboard-card--compact {
+  padding: var(--p-space-200);
+}
+
+/* Compact mode: reduce spacing inside cards */
+.compact-wrapper [class*="Polaris-Card"] {
+  padding: var(--p-space-200);
+}
+
+.compact-wrapper .description-text {
+  display: none;
+}
+
+/* Smooth height transitions for funnel bars */
+.compact-wrapper .funnel-bar {
+  height: 16px;
+  transition: height 0.25s ease;
+}
+
+/* ─── Customization Edit Mode ──────────────────────────────────────────────── */
+
+.widget-edit-overlay {
+  position: relative;
+  border: 2px dashed var(--p-color-border-secondary);
+  border-radius: 8px;
+  padding: 4px;
+  transition: border-color 0.2s ease;
+}
+
+.widget-edit-overlay:hover {
+  border-color: var(--p-color-border-interactive);
+}
+
+.widget-edit-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--p-color-bg-surface-secondary);
+  border-radius: 4px;
+  margin-bottom: 4px;
+}
+
+/* ─── Keyboard Shortcuts Modal ─────────────────────────────────────────────── */
+
+.shortcut-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 2px 8px;
+  background: var(--p-color-bg-surface-secondary);
+  border: 1px solid var(--p-color-border);
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ─── Activity Log Timeline ────────────────────────────────────────────────── */
+
+.timeline-line {
+  width: 2px;
+  min-height: 32px;
+  background: var(--p-color-border-secondary);
+  border-radius: 1px;
+  flex-shrink: 0;
+  margin-left: 12px;
+}

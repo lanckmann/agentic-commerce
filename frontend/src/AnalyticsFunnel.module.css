@@ -1,0 +1,71 @@
+/* ─── Funnel Bar Styles ─────────────────────────────────────────────────────── */
+
+:root {
+  --funnel-color-views-start: #818cf8;
+  --funnel-color-views-end: #6366f1;
+  --funnel-color-carts-start: #34d399;
+  --funnel-color-carts-end: #10b981;
+  --funnel-color-orders-start: #fbbf24;
+  --funnel-color-orders-end: #f59e0b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --funnel-color-views-start: #a5b4fc;
+    --funnel-color-views-end: #818cf8;
+    --funnel-color-carts-start: #6ee7b7;
+    --funnel-color-carts-end: #34d399;
+    --funnel-color-orders-start: #fcd34d;
+    --funnel-color-orders-end: #fbbf24;
+  }
+}
+
+.funnel-bar {
+  height: 24px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  min-width: 24px;
+  max-width: 100%;
+  transition: width 0.3s ease;
+}
+
+.funnel-bar--views {
+  background: linear-gradient(
+    90deg,
+    var(--funnel-color-views-start),
+    var(--funnel-color-views-end)
+  );
+}
+
+.funnel-bar--carts {
+  background: linear-gradient(
+    90deg,
+    var(--funnel-color-carts-start),
+    var(--funnel-color-carts-end)
+  );
+}
+
+.funnel-bar--orders {
+  background: linear-gradient(
+    90deg,
+    var(--funnel-color-orders-start),
+    var(--funnel-color-orders-end)
+  );
+}
+
+.funnel-row {
+  margin-bottom: 8px;
+}
+
+.funnel-row:last-child {
+  margin-bottom: 0;
+}
+
+/* ─── Compact Mode ─────────────────────────────────────────────────────────── */
+
+.funnel-bar--compact {
+  height: 16px;
+  padding-left: 4px;
+}

@@ -1,0 +1,235 @@
+/**
+ * MCP Server Configuration Module
+ * Handles MCP SDK Server setup: tools registration, capabilities, request handlers
+ * Single Responsibility: MCP protocol configuration
+ */
+
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+  ListResourcesRequestSchema,
+  ReadResourceRequestSchema,
+  type CallToolRequest,
+} from "@modelcontextprotocol/sdk/types.js";
+
+import { withSpan } from "../lib/telemetry.js";
+import { recordMcpToolLatency, recordMcpRequest, recordCheckoutAttempt } from "../services/sloService.js";
+import { NotFoundError } from "../errors/index.js";
+import { ShopifyClient } from "../shopifyClient.js";
+import {
+  MCPServerConfig,
+  CatalogDataProvider,
+  CheckoutProvider,
+} from "./ucpMappers.js";
+import {
+  getSearchCatalogTool,
+  getCreateCheckoutSessionTool,
+  getCompleteCheckoutTool,
+  getListActivePromotionsTool,
+  getReindexCatalogTool,
+  getSearchStatsTool,
+  handleSearchCatalog,
+  handleCreateCheckoutSession,
+  handleCompleteCheckout,
+  handleListActivePromotions,
+  handleReindexCatalog,
+  handleGetSearchStats,
+} from "./mcpToolHandlers.js";
+
+// ─── UCP Capabilities Manifest ────────────────────────────────────────────
+
+export const UCP_CAPABILITIES_MANIFEST = {
+  "ucp.version": "2026-01-11",
+  capabilities: [
+    "dev.ucp.shopping.catalog",
+    "dev.ucp.shopping.checkout",
+    "dev.ucp.common.identity_linking",
+    "dev.ucp.shopping.order",
+  ],
+  extensions: [
+    "dev.ucp.shopping.fulfillment",
+    "dev.ucp.shopping.ap2_mandate",
+    "dev.ucp.shopping.discount",
+    "dev.ucp.shopping.subscription",
+  ],
+};
+
+// ─── MCP Catalog Server Class ─────────────────────────────────────────────
+
+export class MCPCatalogServer {
+  private readonly server: Server;
+  private readonly config: MCPServerConfig;
+  private dataProvider: CatalogDataProvider | null = null;
+  private checkoutProvider: CheckoutProvider | null = null;
+  public shopifyClient: ShopifyClient | null = null;
+
+  constructor(config: MCPServerConfig) {
+    this.config = config;
+
+    this.server = new Server(
+      {
+        name: config.serverName ?? "agentic-catalog-server",
+        version: config.serverVersion ?? "1.0.0",
+      },
+      {
+        capabilities: {
+          tools: {},
+          resources: {},
+        },
+      }
+    );
+
+    this.setupHandlers();
+  }
+
+  getConfig(): MCPServerConfig {
+    return this.config;
+  }
+
+  getServer(): Server {
+    return this.server;
+  }
+
+  setDataProvider(provider: CatalogDataProvider): void {
+    this.dataProvider = provider;
+  }
+
+  getDataProvider(): CatalogDataProvider | null {
+    return this.dataProvider;
+  }
+
+  setCheckoutProvider(provider: CheckoutProvider): void {
+    this.checkoutProvider = provider;
+  }
+
+  getCheckoutProvider(): CheckoutProvider | null {
+    return this.checkoutProvider;
+  }
+
+  private setupHandlers(): void {
+    this.server.setRequestHandler(ListToolsRequestSchema, async () => ({
+      tools: [
+        getSearchCatalogTool(),
+        getCreateCheckoutSessionTool(),
+        getCompleteCheckoutTool(),
+        getListActivePromotionsTool(),
+        getReindexCatalogTool(),
+        getSearchStatsTool(),
+      ],
+    }));
+
+    this.server.setRequestHandler(CallToolRequestSchema, async (request: CallToolRequest) => {
+      const toolName = request.params.name;
+      const start = Date.now();
+
+      const dispatch = async () => {
+        if (toolName === "search_catalog") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleSearchCatalog(request.params.arguments, this.config, this.dataProvider),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "create_checkout_session") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleCreateCheckoutSession(request.params.arguments, this.config, this.checkoutProvider),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "complete_checkout") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleCompleteCheckout(request.params.arguments, this.config, this.checkoutProvider),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "list_active_promotions") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleListActivePromotions(request.params.arguments, this.config, this.dataProvider),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "reindex_catalog") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleReindexCatalog(request.params.arguments as { merchant_domain: string; recreate_index: boolean }, this.config),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "get_search_stats") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleGetSearchStats(request.params.arguments as { merchant_domain?: string }, this.config),
+            { 'mcp.tool': toolName });
+        }
+
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                error: `Unknown tool: ${request.params.name}`,
+              }),
+            },
+          ],
+          isError: true,
+        };
+      };
+
+      try {
+        const result = await dispatch();
+        const durationMs = Date.now() - start;
+
+        recordMcpToolLatency(toolName, durationMs);
+        recordMcpRequest(result.isError ? 500 : 200);
+
+        if (toolName === "complete_checkout" || toolName === "create_checkout_session") {
+          recordCheckoutAttempt(!result.isError);
+        }
+
+        return result;
+      } catch (err) {
+        const durationMs = Date.now() - start;
+        recordMcpToolLatency(toolName, durationMs);
+        recordMcpRequest(500);
+        if (toolName === "complete_checkout" || toolName === "create_checkout_session") {
+          recordCheckoutAttempt(false);
+        }
+        throw err;
+      }
+    });
+
+    this.server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+      resources: [
+        {
+          uri: "ucp://capabilities",
+          name: "UCP Capabilities Manifest",
+          description:
+            "Universal Commerce Protocol capabilities supported by this merchant",
+          mimeType: "application/json",
+        },
+      ],
+    }));
+
+    this.server.setRequestHandler(ReadResourceRequestSchema, async (request: { params: { uri: string } }) => {
+      if (request.params.uri === "ucp://capabilities") {
+        return {
+          contents: [
+            {
+              uri: "ucp://capabilities",
+              mimeType: "application/json",
+              text: JSON.stringify(UCP_CAPABILITIES_MANIFEST, null, 2),
+            },
+          ],
+        };
+      }
+
+      throw new NotFoundError(`Unknown resource: ${request.params.uri}`, { uri: request.params.uri });
+    });
+  }
+}
+
+// ─── Factory Function ─────────────────────────────────────────────────────
+
+export function createMCPCatalogServer(config: MCPServerConfig): MCPCatalogServer {
+  return new MCPCatalogServer(config);
+}
+
+export type { MCPServerConfig, CatalogDataProvider, CheckoutProvider };

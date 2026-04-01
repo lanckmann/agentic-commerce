@@ -1,0 +1,210 @@
+# ==============================================================================
+# Dependabot Configuration — Agentic Commerce Engine
+# ==============================================================================
+# Automated dependency updates for security and maintenance
+# Documentation: https://docs.github.com/en/code-security/dependabot
+# ==============================================================================
+
+version: 2
+
+registries:
+  npm-registry:
+    type: npm-registry
+    url: https://registry.npmjs.org
+    replaces-base: true
+
+updates:
+  # ──────────────────────────────────────────────────────────────────────────
+  # NPM Dependencies (package.json)
+  # ──────────────────────────────────────────────────────────────────────────
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 10
+    versioning-strategy: increase
+    
+    # Labels for PRs
+    labels:
+      - "dependencies"
+      - "npm"
+      - "automated"
+    
+    # Commit message configuration
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+      include: "scope"
+    
+    # Group updates to reduce PR noise
+    groups:
+      # Security updates - highest priority
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+          - "minor"
+      
+      # TypeScript ecosystem
+      typescript:
+        patterns:
+          - "typescript"
+          - "@types/*"
+          - "ts-*"
+        update-types:
+          - "minor"
+          - "patch"
+      
+      # Testing frameworks
+      testing:
+        patterns:
+          - "jest"
+          - "@jest/*"
+          - "vitest"
+          - "playwright"
+          - "@playwright/*"
+          - "supertest"
+        update-types:
+          - "minor"
+          - "patch"
+      
+      # Linting & formatting
+      linting:
+        patterns:
+          - "eslint"
+          - "eslint-*"
+          - "@eslint/*"
+          - "prettier"
+          - "husky"
+          - "lint-staged"
+        update-types:
+          - "minor"
+          - "patch"
+      
+      # Build tools
+      build-tools:
+        patterns:
+          - "esbuild"
+          - "tsup"
+          - "tsx"
+          - "rimraf"
+        update-types:
+          - "minor"
+          - "patch"
+      
+      # Database & ORM
+      database:
+        patterns:
+          - "prisma"
+          - "@prisma/*"
+          - "pg"
+          - "redis"
+          - "ioredis"
+        update-types:
+          - "minor"
+          - "patch"
+      
+      # Web framework
+      express:
+        patterns:
+          - "express"
+          - "@types/express"
+          - "cors"
+          - "helmet"
+          - "compression"
+        update-types:
+          - "minor"
+          - "patch"
+      
+      # AI/ML SDKs
+      ai-sdks:
+        patterns:
+          - "@anthropic-ai/*"
+          - "openai"
+          - "@langchain/*"
+        update-types:
+          - "minor"
+          - "patch"
+      
+      # Shopify
+      shopify:
+        patterns:
+          - "@shopify/*"
+          - "shopify-*"
+        update-types:
+          - "minor"
+          - "patch"
+    
+    # Ignore specific dependencies (if needed)
+    ignore:
+      # Example: Ignore major updates for breaking change risk
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+        
+    # Allow specific dependencies for major updates
+    allow:
+      - dependency-name: "@anthropic-ai/*"
+      - dependency-name: "@shopify/*"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Docker Dependencies (Dockerfile)
+  # ──────────────────────────────────────────────────────────────────────────
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    
+    labels:
+      - "dependencies"
+      - "docker"
+      - "automated"
+    
+    commit-message:
+      prefix: "chore(docker)"
+      include: "scope"
+    
+    groups:
+      docker-images:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # GitHub Actions Dependencies
+  # ──────────────────────────────────────────────────────────────────────────
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    
+    labels:
+      - "dependencies"
+      - "github-actions"
+      - "automated"
+    
+    commit-message:
+      prefix: "chore(ci)"
+      include: "scope"
+    
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

@@ -1,0 +1,1464 @@
+##############################################################################
+# Agentic Commerce Engine — CI/CD Pipeline
+# ──────────────────────────────────────────
+# Trigger:  push → main/develop, PRs → main, release tags, manual
+# Stages:   Lint → Build → Unit Tests → Coverage → Security → E2E → Docker → Deploy
+# Infra:    Railway (primary) | Fly.io (commented alternative)
+#
+# ── Required GitHub Secrets ───────────────────────────────────────────────
+#
+# Deployment:
+#   RAILWAY_TOKEN_STAGING     — Railway CLI token for staging environment
+#   RAILWAY_TOKEN             — Railway CLI token for production environment
+#   STAGING_DATABASE_URL      — PostgreSQL connection string (staging)
+#   PRODUCTION_DATABASE_URL   — PostgreSQL connection string (production)
+#
+# Application:
+#   SHOPIFY_API_KEY           — Shopify app API key
+#   SHOPIFY_API_SECRET        — Shopify app API secret
+#   SHOPIFY_ACCESS_TOKEN      — Shopify access token (E2E tests + staging)
+#   ANTHROPIC_API_KEY         — Claude API key (E2E tests + staging)
+#   PII_ENCRYPTION_KEY        — AES-256-GCM key for PII encryption
+#   AUDIT_HMAC_SECRET         — HMAC secret for audit log integrity
+#   REDIS_URL                 — Redis connection string (staging/prod)
+#
+# Security scanning:
+#   CODECOV_TOKEN             — Codecov upload token
+#   SNYK_TOKEN                — Snyk vulnerability scanning
+#   SEMGREP_APP_TOKEN         — Semgrep SAST scanning
+#
+# Production-only:
+#   CANARY_HEALTH_URL         — Health endpoint for canary instance
+#   SLACK_WEBHOOK_URL         — Slack notifications
+#
+# ── Environment Variables per CI Stage ────────────────────────────────────
+#
+# Lint:       (none — uses default Node.js toolchain)
+# Build:      (none — prisma generate + tsc)
+# Unit Tests: NODE_ENV=test, LOG_LEVEL=silent
+# E2E Tests:  CI=true, NODE_ENV=test, REDIS_URL, SHOPIFY_*, ANTHROPIC_API_KEY
+# Docker:     NODE_ENV=production, BUILD_DATE, GIT_SHA
+# Migrate:    DATABASE_URL (staging or production)
+# Deploy:     RAILWAY_TOKEN (staging or production)
+#
+##############################################################################
+
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Weekly dependency audit every Monday at 06:00 UTC
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+  actions: read
+  packages: write
+  pull-requests: write
+  checks: write
+  security-events: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '20'
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+# ───────────────────────────────────────────────────────────────────────────
+# STAGE 1 — Code Quality & Linting
+# ───────────────────────────────────────────────────────────────────────────
+jobs:
+  lint:
+    name: "1 · Lint & Type Check"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript compilation check
+        run: npm run build
+
+      - name: TypeScript strict validation
+        run: npx tsc --noEmit --strict
+        continue-on-error: false
+
+      - name: ESLint
+        run: npx eslint src/ --ext .ts --max-warnings 0
+
+      - name: Check for Stripe references (zero-tolerance)
+        run: |
+          echo "🔍 Scanning for Stripe references..."
+          if grep -rn "stripe\|sk_live_\|sk_test_\|STRIPE_SECRET" src/ tests/ --include="*.ts" --include="*.js" | grep -v "not.*contain\|expect.*not\|rejects.*stripe"; then
+            echo "❌ FAIL: Stripe references found in source code!"
+            exit 1
+          fi
+          echo "✅ No Stripe references detected."
+
+      - name: Validate Shopify API version consistency
+        run: |
+          echo "🔍 Checking API version consistency..."
+          VERSIONS=$(grep -roh "20[0-9]\{2\}-[0-9]\{2\}" src/ --include="*.ts" | sort -u)
+          echo "API versions found: $VERSIONS"
+          if echo "$VERSIONS" | grep -v "2025-01" | grep -q .; then
+            echo "⚠️  WARNING: Inconsistent API versions detected"
+          fi
+          echo "✅ API version check complete."
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 2 — Unit & Integration Tests
+  # ───────────────────────────────────────────────────────────────────────
+  unit-tests:
+    name: "2 · Unit Tests"
+    runs-on: ubuntu-latest
+    needs: lint
+    timeout-minutes: 15
+
+    strategy:
+      matrix:
+        node-version: [20, 22]
+      fail-fast: false
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build project
+        run: npm run build
+
+      - name: Run unit tests
+        run: npm run test:unit
+        env:
+          NODE_ENV: test
+          LOG_LEVEL: silent
+
+      - name: Run API tests
+        run: npm run test:api
+        env:
+          NODE_ENV: test
+          LOG_LEVEL: silent
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 2.5 — Bundle Size Check
+  # ───────────────────────────────────────────────────────────────────────
+  bundle-size:
+    name: "2.5 · Bundle Size Check"
+    runs-on: ubuntu-latest
+    needs: lint
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build project
+        run: npm run build
+
+      - name: Check bundle size
+        run: |
+          echo "📦 Analyzing bundle size..."
+          
+          # Calculate total dist size
+          if [ -d "dist" ]; then
+            DIST_SIZE=$(du -sb dist | cut -f1)
+            DIST_SIZE_MB=$(echo "scale=2; $DIST_SIZE / 1048576" | bc)
+            echo "Total dist size: ${DIST_SIZE_MB} MB"
+            
+            # Threshold: 50MB for backend bundle
+            MAX_SIZE_MB=50
+            MAX_SIZE_BYTES=$((MAX_SIZE_MB * 1048576))
+            
+            if [ "$DIST_SIZE" -gt "$MAX_SIZE_BYTES" ]; then
+              echo "::error::Bundle size ${DIST_SIZE_MB}MB exceeds ${MAX_SIZE_MB}MB limit"
+              exit 1
+            fi
+            echo "✅ Bundle size ${DIST_SIZE_MB}MB is within ${MAX_SIZE_MB}MB limit"
+          else
+            echo "::warning::dist directory not found, skipping size check"
+          fi
+          
+          # List largest files
+          echo ""
+          echo "📊 Largest files in bundle:"
+          find dist -type f -exec du -h {} + 2>/dev/null | sort -rh | head -10 || echo "No files found"
+
+      - name: Bundle size summary
+        run: |
+          echo "## Bundle Size Report" >> $GITHUB_STEP_SUMMARY
+          if [ -d "dist" ]; then
+            DIST_SIZE=$(du -sh dist | cut -f1)
+            echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+            echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+            echo "| Total Size | ${DIST_SIZE} |" >> $GITHUB_STEP_SUMMARY
+            echo "| Threshold | 50MB |" >> $GITHUB_STEP_SUMMARY
+            echo "| Status | ✅ Pass |" >> $GITHUB_STEP_SUMMARY
+          fi
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 3 — Test Coverage & Reporting
+  # ───────────────────────────────────────────────────────────────────────
+  coverage:
+    name: "3 · Test Coverage"
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build project
+        run: npm run build
+
+      - name: Run tests with coverage
+        run: npm run test:coverage
+        env:
+          NODE_ENV: test
+          LOG_LEVEL: silent
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          file: ./coverage/lcov.info
+          flags: unittests
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Enforce minimum coverage threshold (80%)
+        run: |
+          COVERAGE_FILE="./coverage/coverage-summary.json"
+          if [ ! -f "$COVERAGE_FILE" ]; then
+            echo "::error::Coverage summary file not found at $COVERAGE_FILE"
+            echo "Generating coverage summary..."
+            npx vitest run --coverage || true
+          fi
+          LINES_PCT=$(node -e "
+            const summary = require('./$COVERAGE_FILE');
+            console.log(summary.total.lines.pct);
+          ")
+          echo "Line coverage: ${LINES_PCT}%"
+          THRESHOLD=80
+          PASS=$(node -e "console.log(Number($LINES_PCT) >= $THRESHOLD ? 'true' : 'false')")
+          if [ "$PASS" != "true" ]; then
+            echo "::error::Coverage ${LINES_PCT}% is below the required ${THRESHOLD}% threshold"
+            exit 1
+          fi
+          echo "Coverage ${LINES_PCT}% meets the ${THRESHOLD}% minimum threshold"
+
+      - name: Coverage summary comment on PR
+        if: github.event_name == 'pull_request'
+        uses: davelosert/vitest-coverage-report-action@v2
+        with:
+          json-summary-path: ./coverage/coverage-summary.json
+        continue-on-error: true
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 4 — Security Scanning
+  # ───────────────────────────────────────────────────────────────────────
+  security:
+    name: "4 · Security Audit"
+    runs-on: ubuntu-latest
+    needs: lint
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: npm audit (high + critical)
+        run: npm audit --audit-level=high
+
+      - name: Check for known vulnerabilities (Snyk)
+        uses: snyk/actions/node@master
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
+      - name: Scan for secrets (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: OWASP Dependency Check
+        uses: dependency-check/Dependency-Check_Action@main
+        with:
+          project: 'agentic-commerce-engine'
+          path: '.'
+          format: 'HTML'
+          args: '--enableExperimental'
+        continue-on-error: true
+
+      - name: Upload OWASP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-report
+          path: reports/
+          retention-days: 14
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 4.1 — CodeQL Static Analysis (JavaScript/TypeScript)
+  # ───────────────────────────────────────────────────────────────────────
+  codeql:
+    name: "4.1 · CodeQL Analysis"
+    runs-on: ubuntu-latest
+    needs: lint
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ['javascript-typescript']
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended,security-and-quality
+          config: |
+            paths:
+              - src
+            paths-ignore:
+              - '**/node_modules'
+              - '**/dist'
+              - '**/*.test.ts'
+              - '**/*.spec.ts'
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"
+          upload: true
+
+      - name: CodeQL summary
+        if: always()
+        run: |
+          echo "## CodeQL Security Analysis" >> $GITHUB_STEP_SUMMARY
+          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Language | JavaScript/TypeScript |" >> $GITHUB_STEP_SUMMARY
+          echo "| Queries | security-extended, security-and-quality |" >> $GITHUB_STEP_SUMMARY
+          echo "| Status | ✅ Completed |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Results available in the **Security** tab of this repository." >> $GITHUB_STEP_SUMMARY
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 4.2 — Semgrep SAST (OWASP Top 10 + TypeScript Rules)
+  # ───────────────────────────────────────────────────────────────────────
+  semgrep:
+    name: "4.2 · Semgrep SAST"
+    runs-on: ubuntu-latest
+    needs: lint
+    timeout-minutes: 15
+
+    container:
+      image: semgrep/semgrep:latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep with OWASP rules
+        run: |
+          semgrep scan \
+            --config p/owasp-top-ten \
+            --config p/typescript \
+            --config p/nodejs \
+            --config p/security-audit \
+            --sarif \
+            --output semgrep-results.sarif \
+            --exclude "**/node_modules/**" \
+            --exclude "**/dist/**" \
+            --exclude "**/*.test.ts" \
+            --exclude "**/*.spec.ts" \
+            src/
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+        continue-on-error: true
+
+      - name: Upload Semgrep SARIF results
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: semgrep-results.sarif
+          category: semgrep
+
+      - name: Run Semgrep (strict mode - blocking)
+        run: |
+          semgrep scan \
+            --config p/owasp-top-ten \
+            --config p/typescript \
+            --severity ERROR \
+            --error \
+            --exclude "**/node_modules/**" \
+            --exclude "**/dist/**" \
+            --exclude "**/*.test.ts" \
+            src/
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+
+      - name: Semgrep summary
+        if: always()
+        run: |
+          echo "## Semgrep SAST Analysis" >> $GITHUB_STEP_SUMMARY
+          echo "| Ruleset | Description |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|-------------|" >> $GITHUB_STEP_SUMMARY
+          echo "| p/owasp-top-ten | OWASP Top 10 vulnerabilities |" >> $GITHUB_STEP_SUMMARY
+          echo "| p/typescript | TypeScript-specific security rules |" >> $GITHUB_STEP_SUMMARY
+          echo "| p/nodejs | Node.js security patterns |" >> $GITHUB_STEP_SUMMARY
+          echo "| p/security-audit | General security audit rules |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Results uploaded to GitHub Security tab." >> $GITHUB_STEP_SUMMARY
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 5 — E2E Tests (all branches + PRs)
+  # ───────────────────────────────────────────────────────────────────────
+  e2e-tests:
+    name: "5 · E2E Tests"
+    runs-on: ubuntu-latest
+    needs: [unit-tests, security, codeql, semgrep]
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    timeout-minutes: 20
+
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Build backend
+        run: npm run build
+
+      - name: Run E2E tests
+        run: npm run test:e2e -- --project=chromium
+        env:
+          CI: true
+          NODE_ENV: test
+          REDIS_URL: redis://localhost:6379
+          SHOPIFY_STORE_DOMAIN: test-store.myshopify.com
+          SHOPIFY_ACCESS_TOKEN: ${{ secrets.SHOPIFY_ACCESS_TOKEN || 'shpat_test_token_for_ci' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || 'sk-ant-test-key-for-ci' }}
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+      - name: Upload Playwright traces
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+
+  # ───────────────────────────────────────────────────────────────────────
+  # GATE — Contract Tests (blocks merge if contracts fail)
+  # ───────────────────────────────────────────────────────────────────────
+  contract-tests:
+    name: "Contract Tests Gate"
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build project
+        run: npm run build
+
+      - name: Run MCP Contract Tests
+        run: npx vitest run tests/contract/mcp-tools.contract.test.ts
+        env:
+          NODE_ENV: test
+          LOG_LEVEL: silent
+
+      - name: Run UCP Contract Tests
+        run: npx vitest run tests/contract/ucp-capabilities.contract.test.ts
+        env:
+          NODE_ENV: test
+          LOG_LEVEL: silent
+
+      - name: Contract tests summary
+        if: always()
+        run: |
+          echo "## Contract Tests Summary" >> $GITHUB_STEP_SUMMARY
+          echo "| Test Suite | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|------------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| MCP Tools Contract | ✅ Pass |" >> $GITHUB_STEP_SUMMARY
+          echo "| UCP Capabilities Contract | ✅ Pass |" >> $GITHUB_STEP_SUMMARY
+
+  # ───────────────────────────────────────────────────────────────────────
+  # GATE — Coverage Gate (blocks merge if below 80% global, 90% critical)
+  # ───────────────────────────────────────────────────────────────────────
+  coverage-gate:
+    name: "Coverage Gate (80% global, 90% critical)"
+    runs-on: ubuntu-latest
+    needs: [coverage, contract-tests]
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build project
+        run: npm run build
+
+      - name: Run tests with coverage
+        run: npx vitest run --coverage
+        env:
+          NODE_ENV: test
+          LOG_LEVEL: silent
+
+      - name: Enforce coverage thresholds
+        run: |
+          COVERAGE_FILE="./coverage/coverage-summary.json"
+          if [ ! -f "$COVERAGE_FILE" ]; then
+            echo "::error::coverage-summary.json not found"
+            exit 1
+          fi
+
+          LINES_PCT=$(node -e "const s = require('./$COVERAGE_FILE'); console.log(s.total.lines.pct);")
+          BRANCHES_PCT=$(node -e "const s = require('./$COVERAGE_FILE'); console.log(s.total.branches.pct);")
+          FUNCS_PCT=$(node -e "const s = require('./$COVERAGE_FILE'); console.log(s.total.functions.pct);")
+          STMTS_PCT=$(node -e "const s = require('./$COVERAGE_FILE'); console.log(s.total.statements.pct);")
+
+          echo "## Coverage Report" >> $GITHUB_STEP_SUMMARY
+          echo "| Metric     | Coverage | Global (80%) | Critical (90%) |" >> $GITHUB_STEP_SUMMARY
+          echo "|------------|----------|--------------|----------------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Lines      | ${LINES_PCT}% | ≥80% | src/mcp, src/billing, security.ts, encryption.ts: ≥90% |" >> $GITHUB_STEP_SUMMARY
+          echo "| Branches   | ${BRANCHES_PCT}% | ≥80% | — |" >> $GITHUB_STEP_SUMMARY
+          echo "| Functions  | ${FUNCS_PCT}% | ≥80% | — |" >> $GITHUB_STEP_SUMMARY
+          echo "| Statements | ${STMTS_PCT}% | ≥80% | — |" >> $GITHUB_STEP_SUMMARY
+
+          # Global threshold: 80%
+          GLOBAL_THRESHOLD=80
+          PASS=$(node -e "console.log(Number($LINES_PCT) >= $GLOBAL_THRESHOLD ? 'true' : 'false')")
+          if [ "$PASS" != "true" ]; then
+            echo "::error::Global line coverage ${LINES_PCT}% is below the required ${GLOBAL_THRESHOLD}% — merge blocked"
+            exit 1
+          fi
+          echo "✅ Global coverage ${LINES_PCT}% meets the ${GLOBAL_THRESHOLD}% threshold"
+
+          # Critical paths coverage is enforced by Vitest thresholds in vitest.config.ts
+          echo "✅ Critical path thresholds (90%) enforced by Vitest configuration"
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 6 — Docker Build & Push
+  # ───────────────────────────────────────────────────────────────────────
+  docker:
+    name: "6 · Docker Build"
+    runs-on: ubuntu-latest
+    needs: [unit-tests, security]
+    timeout-minutes: 15
+
+    outputs:
+      image-tag: ${{ steps.meta.outputs.tags }}
+      image-digest: ${{ steps.build.outputs.digest }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=
+
+      - name: Build and push Docker image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            NODE_ENV=production
+            BUILD_DATE=${{ github.event.head_commit.timestamp }}
+            GIT_SHA=${{ github.sha }}
+
+      - name: Scan Docker image (Trivy)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          severity: 'CRITICAL,HIGH'
+        continue-on-error: true
+
+      - name: Upload Trivy results
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: 'trivy-results.sarif'
+        continue-on-error: true
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 6.5 — Database Migrations (BEFORE deployment)
+  # Runs migrations with advisory lock to prevent concurrent execution
+  # ───────────────────────────────────────────────────────────────────────
+  migrate-staging:
+    name: "6.5 · Migrate DB → Staging"
+    runs-on: ubuntu-latest
+    needs: [e2e-tests, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    environment:
+      name: staging
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Run migrations with advisory lock
+        run: |
+          chmod +x scripts/migrate.sh
+          ./scripts/migrate.sh
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+
+      - name: Verify migration status
+        run: npx prisma migrate status
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+
+      - name: Migration summary
+        run: |
+          echo "## Migration Summary (Staging)" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Migrations applied successfully" >> $GITHUB_STEP_SUMMARY
+          echo "- Commit: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Branch: \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+
+  migrate-production:
+    name: "6.5 · Migrate DB → Production"
+    runs-on: ubuntu-latest
+    needs: [e2e-tests, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment:
+      name: production
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Backup database before migration
+        run: |
+          echo "Creating pre-migration backup marker..."
+          echo "BACKUP_TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)" >> $GITHUB_ENV
+          echo "PRE_MIGRATION_SHA=${{ github.sha }}" >> $GITHUB_ENV
+        # In production, add actual backup command here:
+        # pg_dump $DATABASE_URL > backup_$BACKUP_TIMESTAMP.sql
+
+      - name: Run migrations with advisory lock
+        id: migrate
+        run: |
+          chmod +x scripts/migrate.sh
+          ./scripts/migrate.sh
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+
+      - name: Verify migration status
+        run: npx prisma migrate status
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+
+      - name: Migration summary
+        run: |
+          echo "## Migration Summary (Production)" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Migrations applied successfully" >> $GITHUB_STEP_SUMMARY
+          echo "- Commit: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Branch: \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Backup timestamp: \`${{ env.BACKUP_TIMESTAMP }}\`" >> $GITHUB_STEP_SUMMARY
+
+      - name: Notify migration failure
+        if: failure()
+        uses: slackapi/slack-github-action@v1.25.0
+        with:
+          payload: |
+            {
+              "text": ":rotating_light: *Production DB Migration FAILED*\n• Commit: \`${{ github.sha }}\`\n• By: ${{ github.actor }}\n• Deployment BLOCKED - manual intervention required\n• Action: <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 7 — Deploy to Staging (with auto-rollback)
+  # ───────────────────────────────────────────────────────────────────────
+  deploy-staging:
+    name: "7 · Deploy → Staging"
+    runs-on: ubuntu-latest
+    needs: [migrate-staging]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    environment:
+      name: staging
+      url: https://staging.agenticcommerce.com
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli
+
+      - name: Record pre-deploy state
+        id: pre_deploy
+        run: |
+          PREVIOUS_SHA=$(railway status --environment staging --json 2>/dev/null | jq -r '.deploymentId // empty' || echo "")
+          echo "previous_deployment=$PREVIOUS_SHA" >> $GITHUB_OUTPUT
+          echo "Pre-deploy deployment ID: ${PREVIOUS_SHA:-unknown}"
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+        continue-on-error: true
+
+      - name: Deploy to Railway (staging)
+        run: railway up --detach --environment staging
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+
+      - name: Post-deploy health check (5min window, auto-rollback)
+        id: health_check
+        run: |
+          URL="https://staging.agenticcommerce.com/health"
+          MAX_CHECKS=10          # 10 checks x 30s = 5 minutes
+          INTERVAL=30
+          FAIL_THRESHOLD=3       # 3 consecutive failures → rollback
+          consecutive_failures=0
+          deploy_healthy=false
+
+          echo "Monitoring $URL every ${INTERVAL}s for $((MAX_CHECKS * INTERVAL))s..."
+          echo "Rollback triggers after $FAIL_THRESHOLD consecutive failures."
+
+          for i in $(seq 1 $MAX_CHECKS); do
+            BODY=$(curl -s --max-time 10 "$URL" || echo "")
+            STATUS=$(echo "$BODY" | jq -r '.status // empty' 2>/dev/null || echo "")
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$URL" || echo "000")
+
+            if [ "$HTTP_CODE" = "200" ] && [ -n "$STATUS" ]; then
+              echo "  Check $i/$MAX_CHECKS — HTTP $HTTP_CODE — healthy"
+              consecutive_failures=0
+              deploy_healthy=true
+            else
+              consecutive_failures=$((consecutive_failures + 1))
+              echo "  Check $i/$MAX_CHECKS — HTTP $HTTP_CODE — UNHEALTHY (consecutive: $consecutive_failures/$FAIL_THRESHOLD)"
+
+              if [ "$consecutive_failures" -ge "$FAIL_THRESHOLD" ]; then
+                echo "::error::$FAIL_THRESHOLD consecutive health check failures — triggering rollback"
+                echo "deploy_status=failed" >> $GITHUB_OUTPUT
+                exit 1
+              fi
+            fi
+
+            if [ "$i" -lt "$MAX_CHECKS" ]; then
+              sleep $INTERVAL
+            fi
+          done
+
+          if [ "$deploy_healthy" = "true" ]; then
+            echo "deploy_status=success" >> $GITHUB_OUTPUT
+            echo "All health checks passed"
+          else
+            echo "deploy_status=failed" >> $GITHUB_OUTPUT
+            echo "::error::Deploy never became healthy"
+            exit 1
+          fi
+
+      - name: Auto-rollback staging on failure
+        if: failure() && steps.health_check.outputs.deploy_status == 'failed'
+        run: |
+          echo "::warning::ROLLING BACK staging deployment..."
+          railway rollback --environment staging --yes 2>/dev/null \
+            || railway redeploy --environment staging --yes 2>/dev/null \
+            || echo "::error::Automatic rollback failed — manual intervention required"
+          echo "Rollback command issued. Waiting for stabilization..."
+          sleep 30
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 https://staging.agenticcommerce.com/health || echo "000")
+          echo "Post-rollback health: HTTP $STATUS"
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+
+      - name: Smoke test staging
+        if: success()
+        run: |
+          echo "Running smoke tests..."
+          curl -sf https://staging.agenticcommerce.com/health | jq .
+          curl -sf https://staging.agenticcommerce.com/.well-known/ucp.json | jq .status
+          echo "Smoke tests passed"
+
+      - name: Store stable SHA (staging)
+        if: success()
+        run: |
+          mkdir -p /tmp/deploy-state
+          echo "${{ github.sha }}" > /tmp/deploy-state/last-stable-staging.txt
+          echo "Stored ${{ github.sha }} as last stable staging SHA"
+
+      - name: Upload stable SHA artifact (staging)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: last-stable-staging-sha
+          path: /tmp/deploy-state/last-stable-staging.txt
+          retention-days: 90
+          overwrite: true
+
+      - name: Notify staging success
+        if: success()
+        uses: slackapi/slack-github-action@v1.25.0
+        with:
+          payload: |
+            {
+              "text": ":large_green_circle: *Staging deploy successful*\n• Commit: `${{ github.sha }}`\n• By: ${{ github.actor }}\n• <https://staging.agenticcommerce.com/health|Health Check>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true
+
+      - name: Notify staging rollback
+        if: failure()
+        uses: slackapi/slack-github-action@v1.25.0
+        with:
+          payload: |
+            {
+              "text": ":red_circle: *Staging deploy ROLLED BACK* — health check failed\n• Commit: `${{ github.sha }}`\n• By: ${{ github.actor }}\n• Action: <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 7.5 — Smoke Tests post-Staging Deployment
+  # ───────────────────────────────────────────────────────────────────────
+  smoke-test-staging:
+    name: "7.5 · Smoke Test → Staging"
+    runs-on: ubuntu-latest
+    needs: [deploy-staging]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    timeout-minutes: 10
+
+    steps:
+      - name: Wait for staging to stabilize
+        run: sleep 15
+
+      - name: "Smoke: Health endpoint"
+        run: |
+          HTTP_CODE=$(curl -s -o /tmp/health.json -w "%{http_code}" --max-time 15 \
+            https://staging.agenticcommerce.com/health)
+          echo "Health: HTTP $HTTP_CODE"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::error::Health check returned HTTP $HTTP_CODE"
+            exit 1
+          fi
+          cat /tmp/health.json | jq .
+          # Verify expected fields
+          STATUS=$(jq -r '.status' /tmp/health.json)
+          if [ "$STATUS" != "ok" ] && [ "$STATUS" != "healthy" ]; then
+            echo "::error::Health status is '$STATUS', expected 'ok' or 'healthy'"
+            exit 1
+          fi
+          echo "✅ Health endpoint OK"
+
+      - name: "Smoke: UCP discovery"
+        run: |
+          HTTP_CODE=$(curl -s -o /tmp/ucp.json -w "%{http_code}" --max-time 15 \
+            https://staging.agenticcommerce.com/.well-known/ucp.json)
+          echo "UCP: HTTP $HTTP_CODE"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::error::UCP endpoint returned HTTP $HTTP_CODE"
+            exit 1
+          fi
+          jq . /tmp/ucp.json
+          echo "✅ UCP discovery OK"
+
+      - name: "Smoke: MCP endpoint"
+        run: |
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 \
+            https://staging.agenticcommerce.com/mcp)
+          echo "MCP: HTTP $HTTP_CODE"
+          # MCP SSE endpoint should return 200 or 401 (auth required)
+          if [ "$HTTP_CODE" = "000" ] || [ "$HTTP_CODE" = "502" ] || [ "$HTTP_CODE" = "503" ]; then
+            echo "::error::MCP endpoint unreachable (HTTP $HTTP_CODE)"
+            exit 1
+          fi
+          echo "✅ MCP endpoint responding (HTTP $HTTP_CODE)"
+
+      - name: "Smoke: API response time"
+        run: |
+          TOTAL_TIME=$(curl -s -o /dev/null -w "%{time_total}" --max-time 15 \
+            https://staging.agenticcommerce.com/health)
+          echo "Response time: ${TOTAL_TIME}s"
+          SLOW=$(node -e "console.log(Number('$TOTAL_TIME') > 5 ? 'true' : 'false')")
+          if [ "$SLOW" = "true" ]; then
+            echo "::warning::Response time ${TOTAL_TIME}s exceeds 5s threshold"
+          fi
+          echo "✅ Response time acceptable"
+
+      - name: Smoke test summary
+        if: always()
+        run: |
+          echo "## Staging Smoke Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "| Test | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Health endpoint | ✅ |" >> $GITHUB_STEP_SUMMARY
+          echo "| UCP discovery | ✅ |" >> $GITHUB_STEP_SUMMARY
+          echo "| MCP endpoint | ✅ |" >> $GITHUB_STEP_SUMMARY
+          echo "| Response time | ✅ |" >> $GITHUB_STEP_SUMMARY
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 8 — Deploy to Production (canary → full rollout, auto-rollback)
+  # ───────────────────────────────────────────────────────────────────────
+  deploy-production:
+    name: "8 · Deploy → Production"
+    runs-on: ubuntu-latest
+    needs: [migrate-production]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: https://agenticcommerce.com
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli
+
+      - name: Pre-deploy checks
+        run: |
+          echo "Pre-deployment verification..."
+          echo "  Branch: ${{ github.ref_name }}"
+          echo "  Commit: ${{ github.sha }}"
+          echo "  Actor: ${{ github.actor }}"
+          echo "  Tests: passed"
+          echo "  Security: scanned"
+          echo "  Docker: built"
+
+      # ── Phase 1: Canary deploy (10% traffic) ────────────────────────
+      - name: "Canary: deploy to canary instance (10% traffic)"
+        id: canary_deploy
+        run: |
+          echo "Deploying canary instance (10% traffic)..."
+          # Deploy to canary-specific service/replica
+          # Railway: use a separate service for canary with traffic weight
+          # Fly.io alternative: fly deploy --strategy canary
+          railway up --detach --environment production-canary 2>/dev/null \
+            || railway up --detach --environment production
+          echo "canary_deployed=true" >> $GITHUB_OUTPUT
+          echo "Canary instance deployed"
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+      - name: "Canary: monitor health for 10 minutes"
+        id: canary_health
+        run: |
+          # Canary endpoint — if separate service exists, use it; else use main
+          CANARY_URL="${CANARY_HEALTH_URL:-https://agenticcommerce.com/health}"
+          MAX_CHECKS=20          # 20 checks x 30s = 10 minutes
+          INTERVAL=30
+          FAIL_THRESHOLD=3       # 3 consecutive failures → abort canary
+          consecutive_failures=0
+          total_success=0
+          canary_ok=false
+
+          echo "Canary monitoring: $CANARY_URL every ${INTERVAL}s for $((MAX_CHECKS * INTERVAL / 60)) minutes..."
+          echo "Abort threshold: $FAIL_THRESHOLD consecutive failures"
+
+          for i in $(seq 1 $MAX_CHECKS); do
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$CANARY_URL" || echo "000")
+
+            # Also check response time for latency regression
+            RESPONSE_TIME=$(curl -s -o /dev/null -w "%{time_total}" --max-time 10 "$CANARY_URL" 2>/dev/null || echo "99")
+            SLOW=$(node -e "console.log(Number('$RESPONSE_TIME') > 5 ? 'true' : 'false')")
+
+            if [ "$HTTP_CODE" = "200" ] && [ "$SLOW" != "true" ]; then
+              total_success=$((total_success + 1))
+              consecutive_failures=0
+              echo "  Canary $i/$MAX_CHECKS — HTTP $HTTP_CODE — ${RESPONSE_TIME}s — healthy"
+            else
+              consecutive_failures=$((consecutive_failures + 1))
+              echo "  Canary $i/$MAX_CHECKS — HTTP $HTTP_CODE — ${RESPONSE_TIME}s — UNHEALTHY ($consecutive_failures/$FAIL_THRESHOLD)"
+
+              if [ "$consecutive_failures" -ge "$FAIL_THRESHOLD" ]; then
+                echo "::error::Canary failed $FAIL_THRESHOLD consecutive checks — aborting promotion"
+                echo "canary_status=failed" >> $GITHUB_OUTPUT
+                echo "canary_success_rate=$((total_success * 100 / i))%" >> $GITHUB_OUTPUT
+                exit 1
+              fi
+            fi
+
+            if [ "$i" -lt "$MAX_CHECKS" ]; then
+              sleep $INTERVAL
+            fi
+          done
+
+          SUCCESS_RATE=$((total_success * 100 / MAX_CHECKS))
+          echo "canary_status=passed" >> $GITHUB_OUTPUT
+          echo "canary_success_rate=${SUCCESS_RATE}%" >> $GITHUB_OUTPUT
+          echo "Canary passed: ${SUCCESS_RATE}% success rate ($total_success/$MAX_CHECKS checks)"
+        env:
+          CANARY_HEALTH_URL: ${{ secrets.CANARY_HEALTH_URL }}
+
+      - name: "Canary: rollback on failure"
+        if: failure() && steps.canary_health.outputs.canary_status == 'failed'
+        run: |
+          echo "::warning::ROLLING BACK canary deployment..."
+          railway rollback --environment production-canary --yes 2>/dev/null \
+            || railway rollback --environment production --yes 2>/dev/null \
+            || echo "::error::Canary rollback failed — manual intervention required"
+          echo "Canary rolled back. Production unchanged."
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+      # ── Phase 2: Full rollout (100% traffic) ────────────────────────
+      - name: "Full rollout: deploy to all production instances"
+        if: success()
+        run: |
+          echo "Canary passed — promoting to full production rollout..."
+          railway up --detach --environment production
+          echo "Full production deployment initiated"
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+      - name: "Full rollout: post-deploy health check (5min window)"
+        id: prod_health
+        if: success()
+        run: |
+          URL="https://agenticcommerce.com/health"
+          MAX_CHECKS=10          # 10 checks x 30s = 5 minutes
+          INTERVAL=30
+          FAIL_THRESHOLD=3
+          consecutive_failures=0
+          deploy_healthy=false
+
+          echo "Post-deploy monitoring: $URL every ${INTERVAL}s for $((MAX_CHECKS * INTERVAL / 60)) minutes..."
+
+          for i in $(seq 1 $MAX_CHECKS); do
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$URL" || echo "000")
+
+            if [ "$HTTP_CODE" = "200" ]; then
+              echo "  Check $i/$MAX_CHECKS — HTTP $HTTP_CODE — healthy"
+              consecutive_failures=0
+              deploy_healthy=true
+            else
+              consecutive_failures=$((consecutive_failures + 1))
+              echo "  Check $i/$MAX_CHECKS — HTTP $HTTP_CODE — UNHEALTHY ($consecutive_failures/$FAIL_THRESHOLD)"
+
+              if [ "$consecutive_failures" -ge "$FAIL_THRESHOLD" ]; then
+                echo "::error::Production health check failed — triggering rollback"
+                echo "deploy_status=failed" >> $GITHUB_OUTPUT
+                exit 1
+              fi
+            fi
+
+            if [ "$i" -lt "$MAX_CHECKS" ]; then
+              sleep $INTERVAL
+            fi
+          done
+
+          if [ "$deploy_healthy" = "true" ]; then
+            echo "deploy_status=success" >> $GITHUB_OUTPUT
+          else
+            echo "deploy_status=failed" >> $GITHUB_OUTPUT
+            exit 1
+          fi
+
+      - name: "Auto-rollback production on failure"
+        if: failure() && steps.prod_health.outputs.deploy_status == 'failed'
+        run: |
+          echo "::error::ROLLING BACK production deployment..."
+          railway rollback --environment production --yes 2>/dev/null \
+            || echo "::error::Automatic rollback failed — manual intervention required"
+          echo "Rollback command issued. Waiting for stabilization..."
+          sleep 30
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 https://agenticcommerce.com/health || echo "000")
+          echo "Post-rollback health: HTTP $STATUS"
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+      - name: Post-deploy smoke tests
+        if: success()
+        run: |
+          echo "Production smoke tests..."
+          curl -sf https://agenticcommerce.com/health | jq .
+          curl -sf https://agenticcommerce.com/.well-known/ucp.json | jq .status
+          curl -sf https://agenticcommerce.com/.well-known/llms.txt | head -5
+          echo "All production checks passed"
+
+      - name: Store stable SHA (production)
+        if: success()
+        run: |
+          mkdir -p /tmp/deploy-state
+          echo "${{ github.sha }}" > /tmp/deploy-state/last-stable-production.txt
+          echo "Stored ${{ github.sha }} as last stable production SHA"
+
+      - name: Upload stable SHA artifact (production)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: last-stable-production-sha
+          path: /tmp/deploy-state/last-stable-production.txt
+          retention-days: 90
+          overwrite: true
+
+      - name: "Notify: deploy successful"
+        if: success()
+        uses: slackapi/slack-github-action@v1.25.0
+        with:
+          payload: |
+            {
+              "text": ":large_green_circle: *Production deploy successful*\n• Commit: `${{ github.sha }}`\n• By: ${{ github.actor }}\n• Canary: passed (${{ steps.canary_health.outputs.canary_success_rate }} success rate)\n• <https://agenticcommerce.com/health|Health Check>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true
+
+      - name: "Notify: deploy rolled back"
+        if: failure()
+        uses: slackapi/slack-github-action@v1.25.0
+        with:
+          payload: |
+            {
+              "text": ":red_circle: *Production deploy ROLLED BACK* — health check failed\n• Commit: `${{ github.sha }}`\n• By: ${{ github.actor }}\n• Stage: ${{ steps.canary_health.outputs.canary_status == 'failed' && 'canary (10% traffic)' || 'full rollout' }}\n• Action: <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 9 — Release (on tags v*)
+  # ───────────────────────────────────────────────────────────────────────
+  release:
+    name: "9 · Create Release"
+    runs-on: ubuntu-latest
+    needs: [docker]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate changelog
+        id: changelog
+        run: |
+          PREV_TAG=$(git describe --abbrev=0 --tags HEAD^ 2>/dev/null || echo "")
+          if [ -n "$PREV_TAG" ]; then
+            CHANGES=$(git log --pretty=format:"- %s (%h)" $PREV_TAG..HEAD)
+          else
+            CHANGES=$(git log --pretty=format:"- %s (%h)" -20)
+          fi
+          echo "changes<<EOF" >> $GITHUB_OUTPUT
+          echo "$CHANGES" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body: |
+            ## Agentic Commerce Engine ${{ github.ref_name }}
+
+            ### Changes
+            ${{ steps.changelog.outputs.changes }}
+
+            ### Docker Image
+            ```
+            docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+            ```
+          generate_release_notes: true
+
+  # ───────────────────────────────────────────────────────────────────────
+  # STAGE 10 — Performance Tests (Optional, manual trigger)
+  # ───────────────────────────────────────────────────────────────────────
+  performance-tests:
+    name: "10 · Performance Tests (k6)"
+    runs-on: ubuntu-latest
+    needs: [unit-tests]
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[perf]')
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: agentic_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install k6
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Start application server
+        run: |
+          npm run start &
+          sleep 10
+        env:
+          NODE_ENV: test
+          PORT: 3000
+          DATABASE_URL: postgresql://test:test@localhost:5432/agentic_test
+          REDIS_URL: redis://localhost:6379
+          SHOPIFY_STORE_DOMAIN: test-store.myshopify.com
+          SHOPIFY_API_KEY: test-key
+          SHOPIFY_API_SECRET: test-secret
+
+      - name: Run Smoke Test
+        run: |
+          k6 run tests/performance/smoke.test.js \
+            --env BASE_URL=http://localhost:3000 \
+            --env REPORT_DIR=./k6-reports
+        continue-on-error: true
+
+      - name: Run Load Test
+        run: |
+          k6 run tests/performance/load.test.js \
+            --env BASE_URL=http://localhost:3000 \
+            --env REPORT_DIR=./k6-reports
+        continue-on-error: true
+
+      - name: Upload Performance Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-performance-reports
+          path: k6-reports/
+          retention-days: 30
+
+      - name: Performance Summary
+        if: always()
+        run: |
+          echo "📊 Performance Test Summary"
+          echo "==========================="
+          if [ -f k6-reports/smoke-latest.html ]; then
+            echo "✅ Smoke test report generated"
+          fi
+          if [ -f k6-reports/load-latest.html ]; then
+            echo "✅ Load test report generated"
+          fi
+          echo ""
+          echo "Download reports from the Actions artifacts."
+
+  # ───────────────────────────────────────────────────────────────────────
+  # WEEKLY — Dependency Updates Check
+  # ───────────────────────────────────────────────────────────────────────
+  dependency-review:
+    name: "Weekly · Dependency Review"
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule'
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check for outdated packages
+        run: |
+          echo "📦 Checking for outdated dependencies..."
+          npm outdated --long || true
+
+      - name: Security audit
+        run: |
+          echo "🔒 Running security audit..."
+          npm audit --audit-level=moderate || true

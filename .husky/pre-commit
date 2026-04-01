@@ -1,0 +1,24 @@
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+# ── Secret Detection ──────────────────────────────────────────────
+# Block commits that include .env files
+if git diff --cached --name-only | grep -qE '\.env$|\.env\.local$|\.env\..+\.local$'; then
+  echo "ERROR: Attempting to commit .env file!"
+  echo "Remove it from staging: git rm --cached <file>"
+  exit 1
+fi
+
+# Scan staged files for secret patterns
+SECRET_PATTERNS='shpss_|shpat_|sk-ant-|sk-live-|PRIVATE.KEY|password\s*=\s*["\x27][^"\x27]{8,}'
+if git diff --cached -U0 --diff-filter=d | grep -qEi "$SECRET_PATTERNS"; then
+  echo "ERROR: Potential secret detected in staged changes!"
+  echo "Matches found for patterns: $SECRET_PATTERNS"
+  echo ""
+  echo "Review your changes and remove secrets before committing."
+  echo "If this is a false positive, use: git commit --no-verify"
+  exit 1
+fi
+
+# ── Lint Staged ───────────────────────────────────────────────────
+npx lint-staged

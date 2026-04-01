@@ -1,0 +1,3 @@
+# K6 Performance Baselines
+# This directory stores baseline performance metrics for regression detection
+# Baselines are created via: npm run test:perf:staging:baseline

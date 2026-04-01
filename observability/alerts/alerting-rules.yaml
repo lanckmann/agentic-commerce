@@ -1,0 +1,393 @@
+# Grafana Alerting Rules for Agentic Commerce Engine
+# Import via Grafana UI: Alerting > Alert rules > Import
+# Or use Grafana API: POST /api/v1/provisioning/alert-rules
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: agentic-commerce-critical
+    folder: Agentic Commerce
+    interval: 1m
+    rules:
+      # ═══════════════════════════════════════════════════════════════════
+      # Alert 1: High Latency (p99 > 2s for 5 minutes)
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: agentic-high-latency
+        title: "[Agentic] High Latency - p99 > 2s"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: histogram_quantile(0.99, sum(rate(http_server_request_duration_seconds_bucket{service_name="agentic-commerce"}[5m])) by (le)) * 1000
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: []
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 2000
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          description: "p99 latency is {{ $values.B.Value | printf \"%.0f\" }}ms, exceeding 2000ms threshold"
+          summary: "High latency detected on Agentic Commerce"
+          runbook_url: "https://wiki.example.com/runbooks/high-latency"
+        labels:
+          severity: warning
+          service: agentic-commerce
+          team: platform
+
+      # ═══════════════════════════════════════════════════════════════════
+      # Alert 2: High Error Rate (> 5% for 5 minutes)
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: agentic-high-error-rate
+        title: "[Agentic] High Error Rate > 5%"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                100 * sum(rate(http_server_request_duration_seconds_count{service_name="agentic-commerce", http_status_code=~"5.."}[5m])) 
+                / sum(rate(http_server_request_duration_seconds_count{service_name="agentic-commerce"}[5m]))
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 5
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          description: "Error rate is {{ $values.B.Value | printf \"%.2f\" }}%, exceeding 5% threshold"
+          summary: "High error rate detected on Agentic Commerce"
+          runbook_url: "https://wiki.example.com/runbooks/high-error-rate"
+        labels:
+          severity: critical
+          service: agentic-commerce
+          team: platform
+
+      # ═══════════════════════════════════════════════════════════════════
+      # Alert 3: Redis Down
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: agentic-redis-down
+        title: "[Agentic] Redis Connection Down"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: agentic_redis_connection_status{service_name="agentic-commerce"}
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: Alerting
+        execErrState: Error
+        for: 1m
+        annotations:
+          description: "Redis connection is down. Cache and session operations will fail."
+          summary: "Redis connection lost on Agentic Commerce"
+          runbook_url: "https://wiki.example.com/runbooks/redis-down"
+        labels:
+          severity: critical
+          service: agentic-commerce
+          team: platform
+          component: redis
+
+      # ═══════════════════════════════════════════════════════════════════
+      # Alert 4: Circuit Breaker Tripped
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: agentic-circuit-breaker-tripped
+        title: "[Agentic] Circuit Breaker Tripped"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: agentic_circuit_breaker_state{service_name="agentic-commerce"}
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: max
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 1m
+        annotations:
+          description: "Circuit breaker '{{ $labels.name }}' is in OPEN state. Requests are being rejected."
+          summary: "Circuit breaker tripped on Agentic Commerce"
+          runbook_url: "https://wiki.example.com/runbooks/circuit-breaker"
+        labels:
+          severity: warning
+          service: agentic-commerce
+          team: platform
+          component: circuit-breaker
+
+      # ═══════════════════════════════════════════════════════════════════
+      # Alert 5: Zero Traffic for 15 minutes
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: agentic-zero-traffic
+        title: "[Agentic] Zero Traffic for 15 minutes"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: sum(rate(http_server_request_duration_seconds_count{service_name="agentic-commerce"}[5m]))
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: mean
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0.001
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: Alerting
+        execErrState: Error
+        for: 15m
+        annotations:
+          description: "No HTTP traffic received for 15 minutes. Service may be down or unreachable."
+          summary: "Zero traffic detected on Agentic Commerce"
+          runbook_url: "https://wiki.example.com/runbooks/zero-traffic"
+        labels:
+          severity: warning
+          service: agentic-commerce
+          team: platform

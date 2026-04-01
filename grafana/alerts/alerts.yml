@@ -1,0 +1,143 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: agentic-commerce-alerts
+    folder: Agentic Commerce
+    interval: 1m
+    rules:
+      # ── Error Rate > 5% for 5 minutes ──────────────────────────────────────
+      - uid: agentic-high-error-rate
+        title: "High Error Rate (>5%)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "${DS_PROMETHEUS}"
+            model:
+              expr: "sum(rate(agentic_http_requests_total{http_status_code=~\"5..\"}[5m]))"
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "${DS_PROMETHEUS}"
+            model:
+              expr: "sum(rate(agentic_http_requests_total[5m]))"
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: math
+              expression: "($A / $B) * 100"
+              refId: C
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 5
+        for: 5m
+        noDataState: OK
+        execErrState: Alerting
+        annotations:
+          summary: "HTTP 5xx error rate exceeds 5%"
+          description: >
+            The 5xx error rate has been above 5% for the last 5 minutes.
+            Current value: {{ $values.C }}%.
+        labels:
+          severity: critical
+          team: platform
+
+      # ── Latency p99 > 2s for 10 minutes ────────────────────────────────────
+      - uid: agentic-high-latency-p99
+        title: "High p99 Latency (>2s)"
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: "${DS_PROMETHEUS}"
+            model:
+              expr: "histogram_quantile(0.99, sum(rate(agentic_http_request_duration_seconds_bucket[5m])) by (le))"
+              refId: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 2
+        for: 10m
+        noDataState: OK
+        execErrState: Alerting
+        annotations:
+          summary: "HTTP p99 latency exceeds 2 seconds"
+          description: >
+            The p99 request latency has been above 2 seconds for the last 10 minutes.
+            Current value: {{ $values.A }}s.
+        labels:
+          severity: warning
+          team: platform
+
+      # ── Health Check Down ───────────────────────────────────────────────────
+      - uid: agentic-health-check-down
+        title: "Health Check Down"
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "${DS_PROMETHEUS}"
+            model:
+              expr: "up{job=~\".*agentic.*\"}"
+              refId: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params:
+                      - 1
+        for: 2m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: "Agentic Commerce service is down"
+          description: >
+            The health check endpoint has been unreachable for at least 2 minutes.
+        labels:
+          severity: critical
+          team: platform
+
+      # ── Zero MCP Requests for 1 Hour ────────────────────────────────────────
+      - uid: agentic-zero-mcp-requests
+        title: "Zero MCP Tool Requests (1h)"
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: "${DS_PROMETHEUS}"
+            model:
+              expr: "sum(increase(agentic_mcp_tool_calls_total[1h]))"
+              refId: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params:
+                      - 1
+        for: 5m
+        noDataState: Alerting
+        execErrState: OK
+        annotations:
+          summary: "No MCP tool calls in the last hour"
+          description: >
+            There have been zero MCP tool invocations in the past hour.
+            This may indicate the service is not receiving AI agent traffic.
+        labels:
+          severity: warning
+          team: platform

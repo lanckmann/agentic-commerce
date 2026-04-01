@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy — Agentic Commerce Engine</title>
+  <style>
+    :root {
+      --primary: #1B4F72;
+      --accent: #2E86C1;
+      --text: #2C3E50;
+      --bg: #FAFBFC;
+      --card: #FFFFFF;
+      --border: #E8ECF1;
+      --muted: #6C7A89;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.7; }
+    .container { max-width: 800px; margin: 0 auto; padding: 40px 24px 80px; }
+    .logo-bar { text-align: center; padding: 32px 0 24px; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
+    .logo-bar h1 { font-size: 20px; color: var(--primary); letter-spacing: -0.5px; }
+    .logo-bar span { color: var(--accent); }
+    h2 { font-size: 28px; color: var(--primary); margin-bottom: 8px; letter-spacing: -0.5px; }
+    .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 40px; }
+    h3 { font-size: 18px; color: var(--primary); margin: 32px 0 12px; }
+    p { margin-bottom: 16px; font-size: 15px; }
+    ul { margin: 0 0 16px 24px; }
+    li { margin-bottom: 8px; font-size: 15px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 32px; margin-bottom: 24px; }
+    .highlight { background: #EBF5FB; border-left: 4px solid var(--accent); padding: 16px 20px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+    .highlight p { margin-bottom: 0; color: var(--primary); font-weight: 500; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .footer { text-align: center; padding: 32px 0; border-top: 1px solid var(--border); margin-top: 48px; color: var(--muted); font-size: 13px; }
+    .nav-links { display: flex; gap: 24px; justify-content: center; margin-top: 12px; }
+    .toc { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px 32px; margin-bottom: 32px; }
+    .toc h4 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 12px; }
+    .toc ol { margin-left: 20px; }
+    .toc li { font-size: 14px; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="logo-bar">
+      <h1>Agentic <span>Commerce</span> Engine</h1>
+    </div>
+
+    <h2>Privacy Policy</h2>
+    <p class="subtitle">Last updated: March 27, 2026 &middot; Effective immediately</p>
+
+    <div class="toc">
+      <h4>Table of Contents</h4>
+      <ol>
+        <li><a href="#intro">Introduction</a></li>
+        <li><a href="#collect">Information We Collect</a></li>
+        <li><a href="#use">How We Use Your Information</a></li>
+        <li><a href="#share">Information Sharing</a></li>
+        <li><a href="#storage">Data Storage &amp; Retention</a></li>
+        <li><a href="#security">Security</a></li>
+        <li><a href="#rights">Your Rights (GDPR / CCPA)</a></li>
+        <li><a href="#cookies">Cookies</a></li>
+        <li><a href="#children">Children's Privacy</a></li>
+        <li><a href="#changes">Changes to This Policy</a></li>
+        <li><a href="#contact">Contact Us</a></li>
+      </ol>
+    </div>
+
+    <div class="card" id="intro">
+      <h3>1. Introduction</h3>
+      <p>Agentic Commerce Engine ("we", "our", "the App") is a Shopify application that enables AI agents to interact with your online store. This Privacy Policy explains how we collect, use, and protect information when you install and use our application.</p>
+      <p>By installing the App, you agree to the collection and use of information in accordance with this policy. If you do not agree, please uninstall the App.</p>
+    </div>
+
+    <div class="card" id="collect">
+      <h3>2. Information We Collect</h3>
+      <p>We collect only the minimum data necessary to provide our service:</p>
+
+      <h4 style="font-size:15px; margin: 16px 0 8px; color: var(--primary);">From Your Shopify Store (via Shopify API)</h4>
+      <ul>
+        <li><strong>Product data:</strong> titles, descriptions, prices, images, inventory levels, and variants — used to build AI-readable catalog feeds.</li>
+        <li><strong>Order data (read-only):</strong> order IDs, totals, and custom attributes — used to track AI-attributed orders for your dashboard analytics.</li>
+        <li><strong>Draft orders:</strong> created during the AI agent checkout flow and completed via Shopify's native checkout.</li>
+        <li><strong>Customer data (minimal):</strong> customer IDs for session management. We do not store names, emails, or addresses.</li>
+      </ul>
+
+      <h4 style="font-size:15px; margin: 16px 0 8px; color: var(--primary);">From You (Merchant)</h4>
+      <ul>
+        <li><strong>Shopify store domain:</strong> used as your unique identifier.</li>
+        <li><strong>OAuth session tokens:</strong> encrypted and stored temporarily in Redis with automatic expiration (TTL).</li>
+        <li><strong>Billing plan selection:</strong> which plan you subscribe to, managed entirely by Shopify Billing API.</li>
+      </ul>
+
+      <div class="highlight">
+        <p>We do NOT collect credit card numbers, social security numbers, passwords, or any payment information. All billing is handled by Shopify.</p>
+      </div>
+    </div>
+
+    <div class="card" id="use">
+      <h3>3. How We Use Your Information</h3>
+      <ul>
+        <li><strong>Catalog enrichment:</strong> product data is processed through our Semantic Engine (powered by Anthropic's Claude) to create AI-optimized descriptions.</li>
+        <li><strong>AI agent commerce:</strong> enriched catalog data is served via our MCP (Model Context Protocol) server so AI agents can search and purchase products.</li>
+        <li><strong>Analytics:</strong> order data with AI attribution tags is used to display your revenue analytics dashboard.</li>
+        <li><strong>Billing:</strong> order counts determine your plan usage (e.g., 10 AI orders/month on Free plan).</li>
+      </ul>
+      <p>We never sell your data. We never use your data for advertising. We never share your product data with competing merchants.</p>
+    </div>
+
+    <div class="card" id="share">
+      <h3>4. Information Sharing</h3>
+      <p>We share data only with:</p>
+      <ul>
+        <li><strong>Anthropic (Claude API):</strong> product descriptions are sent for semantic enrichment. Anthropic's data policy applies. No customer or order data is sent.</li>
+        <li><strong>AI Agents (at your direction):</strong> your enriched catalog is made available to AI agents via the MCP server. This is the core function of the App. You control which agents can access your store.</li>
+        <li><strong>Shopify:</strong> all billing, payments, and checkout are handled by Shopify. We do not intermediate.</li>
+      </ul>
+      <p>We do not share data with any other third parties. We do not use analytics trackers, advertising pixels, or data brokers.</p>
+    </div>
+
+    <div class="card" id="storage">
+      <h3>5. Data Storage &amp; Retention</h3>
+      <ul>
+        <li><strong>Session data:</strong> stored in Redis with a 30-day TTL. Automatically deleted after expiration.</li>
+        <li><strong>Enriched product data:</strong> cached in Redis. Refreshed when products are updated in Shopify. Deleted when you uninstall the App.</li>
+        <li><strong>Analytics data:</strong> derived from Shopify orders. We query Shopify's API in real-time; we do not maintain a separate long-term database of your orders.</li>
+      </ul>
+      <p>When you uninstall the App, all your data is purged from our systems via Shopify's <code>SHOP_REDACT</code> webhook. This includes all Redis keys associated with your store.</p>
+    </div>
+
+    <div class="card" id="security">
+      <h3>6. Security</h3>
+      <ul>
+        <li>All data in transit is encrypted via TLS 1.2+.</li>
+        <li>OAuth tokens are stored encrypted in Redis with automatic expiration.</li>
+        <li>API endpoints are protected by HMAC signature verification (Shopify webhooks) and API key authentication (MCP server).</li>
+        <li>We follow the principle of least privilege: our App requests only 9 Shopify API scopes — the minimum needed to function.</li>
+        <li>Our infrastructure runs on isolated containers with no shared tenancy.</li>
+      </ul>
+    </div>
+
+    <div class="card" id="rights">
+      <h3>7. Your Rights (GDPR / CCPA)</h3>
+      <p>Depending on your jurisdiction, you have the right to:</p>
+      <ul>
+        <li><strong>Access:</strong> request a copy of any data we hold about you or your store.</li>
+        <li><strong>Rectification:</strong> request correction of inaccurate data.</li>
+        <li><strong>Erasure:</strong> request deletion of all your data. Uninstalling the App triggers automatic deletion.</li>
+        <li><strong>Portability:</strong> request your data in a machine-readable format.</li>
+        <li><strong>Objection:</strong> object to any processing of your data.</li>
+      </ul>
+      <p>To exercise any of these rights, contact us at <a href="mailto:privacy@agenticcommerce.com">privacy@agenticcommerce.com</a>. We respond within 30 days.</p>
+      <p>For California residents (CCPA): we do not sell personal information. We do not share personal information for cross-context behavioral advertising.</p>
+    </div>
+
+    <div class="card" id="cookies">
+      <h3>8. Cookies</h3>
+      <p>Our App uses only essential session cookies required for Shopify's OAuth authentication flow. We do not use marketing cookies, tracking cookies, or third-party analytics cookies.</p>
+    </div>
+
+    <div class="card" id="children">
+      <h3>9. Children's Privacy</h3>
+      <p>Our App is designed for Shopify merchants (businesses). We do not knowingly collect information from individuals under the age of 16. If you believe we have inadvertently collected such information, please contact us and we will delete it promptly.</p>
+    </div>
+
+    <div class="card" id="changes">
+      <h3>10. Changes to This Policy</h3>
+      <p>We may update this Privacy Policy from time to time. Material changes will be communicated via the App dashboard and by updating the "Last updated" date above. Continued use of the App after changes constitutes acceptance.</p>
+    </div>
+
+    <div class="card" id="contact">
+      <h3>11. Contact Us</h3>
+      <p>If you have questions about this Privacy Policy or our data practices:</p>
+      <ul>
+        <li><strong>Email:</strong> <a href="mailto:privacy@agenticcommerce.com">privacy@agenticcommerce.com</a></li>
+        <li><strong>Support:</strong> <a href="mailto:support@agenticcommerce.com">support@agenticcommerce.com</a></li>
+        <li><strong>Website:</strong> <a href="https://agenticcommerce.com/contact">agenticcommerce.com/contact</a></li>
+      </ul>
+    </div>
+
+    <div class="footer">
+      <p>&copy; 2026 Agentic Commerce Engine. All rights reserved.</p>
+      <div class="nav-links">
+        <a href="/legal/privacy-policy.html">Privacy Policy</a>
+        <a href="/legal/terms-of-service.html">Terms of Service</a>
+        <a href="/legal/contact.html">Contact</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

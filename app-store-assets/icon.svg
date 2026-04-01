@@ -1,0 +1,77 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <!-- Gradient Background -->
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a1a2e;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#6c63ff;stop-opacity:1" />
+    </linearGradient>
+
+    <linearGradient id="glowGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#ffffff;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#e0e0ff;stop-opacity:0.9" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1024" height="1024" fill="url(#bgGradient)" rx="200"/>
+
+  <!-- Outer glow circle -->
+  <circle cx="512" cy="512" r="420" fill="none" stroke="url(#glowGradient)" stroke-width="2" opacity="0.3"/>
+
+  <!-- AI Head - Neural Network Style -->
+  <g transform="translate(512, 512)">
+    <!-- Head outline -->
+    <path d="M -100 -180 Q -150 -100 -150 0 L -150 80 Q -100 150 0 180 Q 100 150 150 80 L 150 0 Q 150 -100 100 -180 Z"
+          fill="none" stroke="url(#glowGradient)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Brain/Neural nodes -->
+    <!-- Top left cluster -->
+    <circle cx="-80" cy="-120" r="18" fill="url(#glowGradient)"/>
+    <circle cx="-60" cy="-80" r="14" fill="url(#glowGradient)" opacity="0.8"/>
+    <circle cx="-100" cy="-60" r="14" fill="url(#glowGradient)" opacity="0.8"/>
+
+    <!-- Top right cluster -->
+    <circle cx="80" cy="-120" r="18" fill="url(#glowGradient)"/>
+    <circle cx="60" cy="-80" r="14" fill="url(#glowGradient)" opacity="0.8"/>
+    <circle cx="100" cy="-60" r="14" fill="url(#glowGradient)" opacity="0.8"/>
+
+    <!-- Center nodes -->
+    <circle cx="0" cy="-40" r="20" fill="url(#glowGradient)"/>
+    <circle cx="-50" cy="20" r="16" fill="url(#glowGradient)" opacity="0.8"/>
+    <circle cx="50" cy="20" r="16" fill="url(#glowGradient)" opacity="0.8"/>
+
+    <!-- Bottom nodes -->
+    <circle cx="-30" cy="80" r="14" fill="url(#glowGradient)" opacity="0.8"/>
+    <circle cx="30" cy="80" r="14" fill="url(#glowGradient)" opacity="0.8"/>
+    <circle cx="0" cy="120" r="16" fill="url(#glowGradient)" opacity="0.8"/>
+
+    <!-- Connection lines -->
+    <line x1="-80" y1="-120" x2="-60" y2="-80" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <line x1="-80" y1="-120" x2="-100" y2="-60" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <line x1="-80" y1="-120" x2="0" y2="-40" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+
+    <line x1="80" y1="-120" x2="60" y2="-80" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <line x1="80" y1="-120" x2="100" y2="-60" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <line x1="80" y1="-120" x2="0" y2="-40" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+
+    <line x1="0" y1="-40" x2="-50" y2="20" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <line x1="0" y1="-40" x2="50" y2="20" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+
+    <line x1="-50" y1="20" x2="-30" y2="80" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <line x1="50" y1="20" x2="30" y2="80" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <line x1="-30" y1="80" x2="0" y2="120" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <line x1="30" y1="80" x2="0" y2="120" stroke="url(#glowGradient)" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+    <line x1="-50" y1="20" x2="50" y2="20" stroke="url(#glowGradient)" stroke-width="2" opacity="0.5" stroke-linecap="round"/>
+
+    <!-- Eyes - glowing dots -->
+    <circle cx="-50" cy="-30" r="12" fill="url(#glowGradient)"/>
+    <circle cx="50" cy="-30" r="12" fill="url(#glowGradient)"/>
+
+    <!-- Glow effect -->
+    <circle cx="0" cy="0" r="200" fill="none" stroke="url(#glowGradient)" stroke-width="1" opacity="0.2"/>
+  </g>
+
+  <!-- Corner accent -->
+  <circle cx="100" cy="100" r="40" fill="url(#glowGradient)" opacity="0.15"/>
+  <circle cx="924" cy="924" r="50" fill="url(#glowGradient)" opacity="0.1"/>
+</svg>

@@ -1,0 +1,146 @@
+##############################################################################
+# Agentic Commerce Engine — Uptime & Health Monitoring
+# ──────────────────────────────────────────────────────
+# Runs every 5 minutes to check production health.
+# Alerts via Slack + GitHub Issues on failures.
+##############################################################################
+
+name: Uptime Monitor
+
+on:
+  schedule:
+    # Every 5 minutes
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  PRODUCTION_URL: https://agenticcommerce.com
+  STAGING_URL: https://staging.agenticcommerce.com
+
+jobs:
+  health-check:
+    name: Health Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check production health endpoint
+        id: health
+        run: |
+          echo "🔍 Checking production health..."
+          HTTP_STATUS=$(curl -s -o /tmp/health_response.json -w "%{http_code}" \
+            --connect-timeout 10 --max-time 30 \
+            "${{ env.PRODUCTION_URL }}/health")
+
+          echo "status=$HTTP_STATUS" >> $GITHUB_OUTPUT
+
+          if [ "$HTTP_STATUS" = "200" ]; then
+            echo "✅ Health check passed (HTTP $HTTP_STATUS)"
+            cat /tmp/health_response.json | jq . 2>/dev/null || cat /tmp/health_response.json
+          else
+            echo "❌ Health check failed (HTTP $HTTP_STATUS)"
+            cat /tmp/health_response.json 2>/dev/null || echo "No response body"
+            echo "healthy=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Check MCP server endpoint
+        id: mcp
+        run: |
+          echo "🔍 Checking MCP server..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            --connect-timeout 10 --max-time 30 \
+            "${{ env.PRODUCTION_URL }}/.well-known/ucp.json")
+
+          echo "status=$HTTP_STATUS" >> $GITHUB_OUTPUT
+
+          if [ "$HTTP_STATUS" = "200" ]; then
+            echo "✅ MCP/UCP endpoint healthy"
+          else
+            echo "⚠️  MCP/UCP endpoint returned $HTTP_STATUS"
+          fi
+
+      - name: Check response time
+        id: latency
+        run: |
+          echo "🔍 Measuring response time..."
+          TOTAL_TIME=$(curl -s -o /dev/null -w "%{time_total}" \
+            --connect-timeout 10 --max-time 30 \
+            "${{ env.PRODUCTION_URL }}/health")
+
+          LATENCY_MS=$(echo "$TOTAL_TIME * 1000" | bc | cut -d. -f1)
+          echo "latency=$LATENCY_MS" >> $GITHUB_OUTPUT
+          echo "Response time: ${LATENCY_MS}ms"
+
+          if [ "$LATENCY_MS" -gt 2000 ]; then
+            echo "⚠️  High latency detected (${LATENCY_MS}ms > 2000ms)"
+          fi
+
+      - name: Check SSL certificate
+        id: ssl
+        run: |
+          echo "🔍 Checking SSL certificate..."
+          EXPIRY=$(echo | openssl s_client -servername agenticcommerce.com \
+            -connect agenticcommerce.com:443 2>/dev/null | \
+            openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+
+          if [ -n "$EXPIRY" ]; then
+            EXPIRY_EPOCH=$(date -d "$EXPIRY" +%s 2>/dev/null || echo "0")
+            NOW_EPOCH=$(date +%s)
+            DAYS_LEFT=$(( (EXPIRY_EPOCH - NOW_EPOCH) / 86400 ))
+            echo "days_left=$DAYS_LEFT" >> $GITHUB_OUTPUT
+            echo "SSL certificate expires in $DAYS_LEFT days ($EXPIRY)"
+
+            if [ "$DAYS_LEFT" -lt 14 ]; then
+              echo "⚠️  SSL certificate expiring soon!"
+            fi
+          else
+            echo "Could not check SSL (may not be deployed yet)"
+          fi
+        continue-on-error: true
+
+      - name: Alert on failure
+        if: steps.health.outputs.healthy == 'false'
+        uses: slackapi/slack-github-action@v1.25.0
+        with:
+          payload: |
+            {
+              "text": "🚨 *ALERT: Agentic Commerce Engine is DOWN*\n• Health: HTTP ${{ steps.health.outputs.status }}\n• MCP: HTTP ${{ steps.mcp.outputs.status }}\n• Latency: ${{ steps.latency.outputs.latency }}ms\n• <${{ env.PRODUCTION_URL }}/health|Check Health>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true
+
+      - name: Create incident issue
+        if: steps.health.outputs.healthy == 'false'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = `🚨 Production Down — HTTP ${process.env.STATUS}`;
+            const body = `## Incident Report\n\n- **Time**: ${new Date().toISOString()}\n- **Health Status**: HTTP ${process.env.STATUS}\n- **MCP Status**: HTTP ${process.env.MCP_STATUS}\n- **Latency**: ${process.env.LATENCY}ms\n\n### Next Steps\n1. Check Railway/Fly.io dashboard\n2. Check Redis connectivity\n3. Review recent deployments\n4. Check error logs`;
+
+            // Check if there's already an open incident
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              labels: 'incident',
+              state: 'open',
+            });
+
+            if (issues.data.length === 0) {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['incident', 'production'],
+              });
+            }
+        env:
+          STATUS: ${{ steps.health.outputs.status }}
+          MCP_STATUS: ${{ steps.mcp.outputs.status }}
+          LATENCY: ${{ steps.latency.outputs.latency }}
+        continue-on-error: true

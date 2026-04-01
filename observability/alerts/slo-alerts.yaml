@@ -1,0 +1,916 @@
+# Grafana Alerting Rules - SLO Based
+# Agentic Commerce Engine
+#
+# 5 SLOs définis:
+#   1. Disponibilité: 99.5%
+#   2. Latence MCP p99: < 1s
+#   3. Taux d'Erreur: < 1%
+#   4. Latence Checkout p95: < 2s
+#   5. Latence Search p95: < 500ms
+#
+# Import: POST /api/v1/provisioning/alert-rules
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: agentic-commerce-slos
+    folder: Agentic Commerce
+    interval: 1m
+    rules:
+      # ═══════════════════════════════════════════════════════════════════
+      # SLO 1: Disponibilité < 99.5%
+      # Budget d'erreur: 3.6 heures/mois
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: slo-availability-warning
+        title: "[SLO] Availability Warning < 99.7%"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                100 * sum(rate(agentic_http_requests_total{http_status_code=~"2..|3.."}[5m]))
+                / sum(rate(agentic_http_requests_total[5m]))
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 99.7
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "SLO Warning: Availability at {{ $values.B.Value | printf \"%.2f\" }}%"
+          description: "Service availability approaching 99.5% SLO threshold. Current: {{ $values.B.Value | printf \"%.2f\" }}%"
+          runbook_url: "https://wiki.example.com/runbooks/availability-degraded"
+        labels:
+          severity: warning
+          slo: availability
+          service: agentic-commerce
+          team: platform
+
+      - uid: slo-availability-critical
+        title: "[SLO] Availability Critical < 99.5%"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                100 * sum(rate(agentic_http_requests_total{http_status_code=~"2..|3.."}[5m]))
+                / sum(rate(agentic_http_requests_total[5m]))
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 99.5
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "🚨 SLO VIOLATION: Availability at {{ $values.B.Value | printf \"%.2f\" }}%"
+          description: "Service availability BELOW 99.5% SLO target! Immediate action required."
+          runbook_url: "https://wiki.example.com/runbooks/availability-critical"
+        labels:
+          severity: critical
+          slo: availability
+          service: agentic-commerce
+          team: platform
+
+      # ═══════════════════════════════════════════════════════════════════
+      # SLO 2: Latence MCP p99 < 1s
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: slo-mcp-latency-warning
+        title: "[SLO] MCP Latency p99 Warning > 800ms"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                histogram_quantile(0.99, 
+                  sum(rate(agentic_mcp_tool_duration_seconds_bucket[5m])) by (le)) * 1000
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 800
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "SLO Warning: MCP p99 latency at {{ $values.B.Value | printf \"%.0f\" }}ms"
+          description: "MCP tool latency approaching 1s SLO threshold"
+          runbook_url: "https://wiki.example.com/runbooks/mcp-latency"
+        labels:
+          severity: warning
+          slo: mcp_latency
+          service: agentic-commerce
+          team: platform
+
+      - uid: slo-mcp-latency-critical
+        title: "[SLO] MCP Latency p99 Critical > 1s"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                histogram_quantile(0.99, 
+                  sum(rate(agentic_mcp_tool_duration_seconds_bucket[5m])) by (le)) * 1000
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1000
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "🚨 SLO VIOLATION: MCP p99 latency at {{ $values.B.Value | printf \"%.0f\" }}ms"
+          description: "MCP tool latency EXCEEDS 1s SLO target! AI agent experience degraded."
+          runbook_url: "https://wiki.example.com/runbooks/mcp-latency-critical"
+        labels:
+          severity: critical
+          slo: mcp_latency
+          service: agentic-commerce
+          team: platform
+
+      # ═══════════════════════════════════════════════════════════════════
+      # SLO 3: Taux d'Erreur < 1%
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: slo-error-rate-warning
+        title: "[SLO] Error Rate Warning > 0.5%"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                100 * sum(rate(agentic_http_requests_total{http_status_code=~"5.."}[5m]))
+                / sum(rate(agentic_http_requests_total[5m]))
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0.5
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "SLO Warning: Error rate at {{ $values.B.Value | printf \"%.2f\" }}%"
+          description: "Error rate approaching 1% SLO threshold"
+          runbook_url: "https://wiki.example.com/runbooks/error-rate"
+        labels:
+          severity: warning
+          slo: error_rate
+          service: agentic-commerce
+          team: platform
+
+      - uid: slo-error-rate-critical
+        title: "[SLO] Error Rate Critical > 1%"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                100 * sum(rate(agentic_http_requests_total{http_status_code=~"5.."}[5m]))
+                / sum(rate(agentic_http_requests_total[5m]))
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "🚨 SLO VIOLATION: Error rate at {{ $values.B.Value | printf \"%.2f\" }}%"
+          description: "HTTP 5xx error rate EXCEEDS 1% SLO target!"
+          runbook_url: "https://wiki.example.com/runbooks/error-rate-critical"
+        labels:
+          severity: critical
+          slo: error_rate
+          service: agentic-commerce
+          team: platform
+
+      # ═══════════════════════════════════════════════════════════════════
+      # SLO 4: Latence Checkout p95 < 2s
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: slo-checkout-latency-warning
+        title: "[SLO] Checkout Latency p95 Warning > 1.5s"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                histogram_quantile(0.95,
+                  sum(rate(agentic_http_request_duration_seconds_bucket{http_route=~".*checkout.*"}[5m])) by (le)) * 1000
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1500
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "SLO Warning: Checkout p95 latency at {{ $values.B.Value | printf \"%.0f\" }}ms"
+          description: "Checkout latency approaching 2s SLO threshold. Conversion may be impacted."
+          runbook_url: "https://wiki.example.com/runbooks/checkout-latency"
+        labels:
+          severity: warning
+          slo: checkout_latency
+          service: agentic-commerce
+          team: platform
+
+      - uid: slo-checkout-latency-critical
+        title: "[SLO] Checkout Latency p95 Critical > 2s"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                histogram_quantile(0.95,
+                  sum(rate(agentic_http_request_duration_seconds_bucket{http_route=~".*checkout.*"}[5m])) by (le)) * 1000
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 2000
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "🚨 SLO VIOLATION: Checkout p95 latency at {{ $values.B.Value | printf \"%.0f\" }}ms"
+          description: "Checkout latency EXCEEDS 2s SLO target! Revenue impact likely."
+          runbook_url: "https://wiki.example.com/runbooks/checkout-latency-critical"
+        labels:
+          severity: critical
+          slo: checkout_latency
+          service: agentic-commerce
+          team: platform
+
+      # ═══════════════════════════════════════════════════════════════════
+      # SLO 5: Latence Search p95 < 500ms
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: slo-search-latency-warning
+        title: "[SLO] Search Latency p95 Warning > 400ms"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                histogram_quantile(0.95,
+                  sum(rate(agentic_mcp_tool_duration_seconds_bucket{tool_name="search_products"}[5m])) by (le)) * 1000
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 400
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "SLO Warning: Search p95 latency at {{ $values.B.Value | printf \"%.0f\" }}ms"
+          description: "Search latency approaching 500ms SLO threshold"
+          runbook_url: "https://wiki.example.com/runbooks/search-latency"
+        labels:
+          severity: warning
+          slo: search_latency
+          service: agentic-commerce
+          team: platform
+
+      - uid: slo-search-latency-critical
+        title: "[SLO] Search Latency p95 Critical > 500ms"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                histogram_quantile(0.95,
+                  sum(rate(agentic_mcp_tool_duration_seconds_bucket{tool_name="search_products"}[5m])) by (le)) * 1000
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 500
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "🚨 SLO VIOLATION: Search p95 latency at {{ $values.B.Value | printf \"%.0f\" }}ms"
+          description: "Search latency EXCEEDS 500ms SLO target! User experience degraded."
+          runbook_url: "https://wiki.example.com/runbooks/search-latency-critical"
+        labels:
+          severity: critical
+          slo: search_latency
+          service: agentic-commerce
+          team: platform
+
+      # ═══════════════════════════════════════════════════════════════════
+      # Error Budget Burn Rate Alerts
+      # ═══════════════════════════════════════════════════════════════════
+      - uid: slo-error-budget-fast-burn
+        title: "[SLO] Error Budget Fast Burn (14x)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                # Burn rate: actual error rate / allowed error rate
+                # Fast burn = 14.4x means budget exhausted in ~2 days instead of 30
+                (1 - (sum(rate(agentic_http_requests_total{http_status_code=~"2..|3.."}[1h]))
+                / sum(rate(agentic_http_requests_total[1h])))) / 0.005
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 14
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "⚡ Error budget burning fast: {{ $values.B.Value | printf \"%.1f\" }}x rate"
+          description: "At current rate, monthly error budget will be exhausted in ~2 days"
+          runbook_url: "https://wiki.example.com/runbooks/error-budget-burn"
+        labels:
+          severity: critical
+          slo: error_budget
+          service: agentic-commerce
+          team: platform
+
+      - uid: slo-error-budget-slow-burn
+        title: "[SLO] Error Budget Slow Burn (6x)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 21600
+              to: 0
+            datasourceUid: grafanacloud-prom
+            model:
+              expr: |
+                (1 - (sum(rate(agentic_http_requests_total{http_status_code=~"2..|3.."}[6h]))
+                / sum(rate(agentic_http_requests_total[6h])))) / 0.005
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 21600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 21600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 6
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Error
+        for: 1h
+        annotations:
+          summary: "Error budget slow burn: {{ $values.B.Value | printf \"%.1f\" }}x rate"
+          description: "Sustained elevated error rate consuming error budget faster than expected"
+          runbook_url: "https://wiki.example.com/runbooks/error-budget-burn"
+        labels:
+          severity: warning
+          slo: error_budget
+          service: agentic-commerce
+          team: platform

@@ -1,0 +1,11 @@
+api_version = "2025-01"
+
+[[extensions]]
+uid = "ecee14e4-3891-c4d6-d9da-7050c4e37d6906fef0a1"
+type = "theme"
+name = "AI Agent Attribution"
+handle = "ai-attribution-theme"
+
+  [[extensions.targeting]]
+  target = "body"
+  block = "blocks/ai_tracking.liquid"

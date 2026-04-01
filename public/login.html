@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — Agentic Commerce</title>
+  <style>
+    :root {
+      --primary: #0F2B46;
+      --accent: #2563EB;
+      --accent-hover: #1D4ED8;
+      --bg: #F8FAFC;
+      --card-bg: #FFFFFF;
+      --text: #1E293B;
+      --text-secondary: #64748B;
+      --border: #E2E8F0;
+      --error: #DC2626;
+      --error-bg: #FEF2F2;
+      --success: #10B981;
+      --radius: 12px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .login-container {
+      width: 100%;
+      max-width: 420px;
+    }
+    .login-logo {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .login-logo h1 {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: -0.5px;
+    }
+    .login-logo h1 em {
+      font-style: normal;
+      color: var(--accent);
+    }
+    .login-logo p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+    .login-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .login-card h2 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 24px;
+      text-align: center;
+      color: var(--primary);
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      color: var(--text);
+      transition: border-color 0.2s;
+      outline: none;
+    }
+    .form-group input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .form-group input::placeholder {
+      color: #94A3B8;
+    }
+    .error-message {
+      background: var(--error-bg);
+      color: var(--error);
+      font-size: 13px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .error-message.visible {
+      display: block;
+    }
+    .btn-shopify {
+      width: 100%;
+      padding: 12px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-bottom: 12px;
+    }
+    .btn-shopify:hover {
+      background: var(--accent-hover);
+    }
+    .btn-shopify:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-shopify .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      border-top: 1px solid var(--border);
+    }
+    .btn-email {
+      width: 100%;
+      padding: 12px;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-email:hover {
+      background: var(--bg);
+      border-color: var(--accent);
+    }
+    .login-footer {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .login-footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .login-footer a:hover {
+      text-decoration: underline;
+    }
+    .info-box {
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: #1E40AF;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+    #email-form { display: none; }
+    #email-form.visible { display: block; }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <div class="login-logo">
+      <h1>Agentic <em>Commerce</em></h1>
+      <p>Sign in to authorize AI agent access</p>
+    </div>
+
+    <div class="login-card">
+      <h2>Sign In</h2>
+
+      <div class="info-box">
+        An AI agent is requesting access to browse products and create orders on your behalf. Sign in to authorize this session.
+      </div>
+
+      <div id="error-box" class="error-message"></div>
+
+      <!-- Shopify Customer Login (primary method) -->
+      <button id="btn-shopify-login" class="btn-shopify" onclick="loginWithShopify()">
+        Sign in with Shopify
+      </button>
+
+      <div class="divider">or sign in with email</div>
+
+      <!-- Email login form (fallback) -->
+      <button id="btn-show-email" class="btn-email" onclick="showEmailForm()">
+        Use email address
+      </button>
+
+      <form id="email-form" onsubmit="loginWithEmail(event)">
+        <div class="form-group">
+          <label for="email">Email address</label>
+          <input type="email" id="email" name="email" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="customer-id">Customer ID (Shopify)</label>
+          <input type="text" id="customer-id" name="customer_id" placeholder="gid://shopify/Customer/123456">
+        </div>
+        <button type="submit" class="btn-shopify" id="btn-email-submit">
+          Continue
+        </button>
+      </form>
+
+      <div class="login-footer">
+        By signing in, you agree to our
+        <a href="/legal/terms-of-service.html">Terms</a> and
+        <a href="/legal/privacy-policy.html">Privacy Policy</a>.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Extract auth_session from URL parameters
+    const urlParams = new URLSearchParams(window.location.search);
+    const authSession = urlParams.get('auth_session');
+
+    if (!authSession) {
+      showError('Invalid authorization session. Please start the login flow again from the AI agent.');
+    }
+
+    function showError(message) {
+      const box = document.getElementById('error-box');
+      box.textContent = message;
+      box.classList.add('visible');
+    }
+
+    function hideError() {
+      document.getElementById('error-box').classList.remove('visible');
+    }
+
+    function setLoading(btnId, loading) {
+      const btn = document.getElementById(btnId);
+      if (loading) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span>Signing in...';
+      } else {
+        btn.disabled = false;
+        btn.textContent = btnId === 'btn-shopify-login' ? 'Sign in with Shopify' : 'Continue';
+      }
+    }
+
+    function showEmailForm() {
+      document.getElementById('email-form').classList.add('visible');
+      document.getElementById('btn-show-email').style.display = 'none';
+      document.getElementById('email').focus();
+    }
+
+    /**
+     * Primary login: redirect to Shopify Customer Account login.
+     * After authentication, Shopify redirects back to our callback which
+     * calls POST /oauth/complete-auth with the verified customer token.
+     */
+    function loginWithShopify() {
+      hideError();
+
+      if (!authSession) {
+        showError('No authorization session found.');
+        return;
+      }
+
+      setLoading('btn-shopify-login', true);
+
+      // Store auth_session in sessionStorage for the callback
+      sessionStorage.setItem('pending_auth_session', authSession);
+
+      // Redirect to Shopify customer login
+      // The shop domain is derived from the app's configuration
+      const shopDomain = window.__SHOPIFY_STORE_DOMAIN__ || '';
+
+      if (shopDomain) {
+        // Use Shopify's customer account login
+        window.location.href = `https://${shopDomain}/account/login?checkout_url=${encodeURIComponent(window.location.origin + '/oauth/shopify-callback?auth_session=' + authSession)}`;
+      } else {
+        // Fallback: show email form if shop domain not configured
+        setLoading('btn-shopify-login', false);
+        showEmailForm();
+        showError('Shopify login not configured. Please use email login instead.');
+      }
+    }
+
+    /**
+     * Fallback login: submit email + customer_id to complete-auth.
+     * In production, this requires a valid Shopify customer token.
+     * In development, a plain customer_id is accepted.
+     */
+    async function loginWithEmail(event) {
+      event.preventDefault();
+      hideError();
+
+      if (!authSession) {
+        showError('No authorization session found.');
+        return;
+      }
+
+      setLoading('btn-email-submit', true);
+
+      const email = document.getElementById('email').value;
+      const customerId = document.getElementById('customer-id').value;
+
+      try {
+        const response = await fetch('/oauth/complete-auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            auth_session: authSession,
+            customer_id: customerId || email,
+            customer_token: customerId || null,
+          }),
+        });
+
+        if (response.redirected) {
+          // Success — follow the redirect to the callback URI
+          window.location.href = response.url;
+          return;
+        }
+
+        if (!response.ok) {
+          const data = await response.json();
+          showError(data.error_description || data.error || 'Authentication failed');
+          setLoading('btn-email-submit', false);
+          return;
+        }
+
+        // If we get a 200 with redirect URL in body
+        const data = await response.json();
+        if (data.redirect_uri) {
+          window.location.href = data.redirect_uri;
+        }
+      } catch (err) {
+        showError('Network error. Please try again.');
+        setLoading('btn-email-submit', false);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# ═══════════════════════════════════════════════════════════════════
+# AGENTIC COMMERCE ENGINE — Shopify App Configuration
+# ═══════════════════════════════════════════════════════════════════
+# This file is required by Shopify CLI (shopify app dev / deploy).
+# Fill in your app credentials from Shopify Partners dashboard.
+
+name = "Agentic Commerce Engine"
+client_id = "56190538254cb292db42a6cd8dbb17f4"
+application_url = "https://your-app-domain.com"
+embedded = true
+
+[access_scopes]
+scopes = "read_products,write_products,read_orders,read_draft_orders,write_draft_orders,read_customers,read_inventory,read_fulfillments,read_shipping"
+
+[auth]
+redirect_urls = [
+  "https://your-app-domain.com/api/auth/callback"
+]
+
+[webhooks]
+api_version = "2025-01"
+
+  [webhooks.privacy_compliance]
+  customer_deletion_url = "https://your-app-domain.com/api/webhooks/gdpr/customers-redact"
+  customer_data_request_url = "https://your-app-domain.com/api/webhooks/gdpr/customers-data-request"
+  shop_deletion_url = "https://your-app-domain.com/api/webhooks/gdpr/shop-redact"
+
+[app_proxy]
+subpath = "mcp"
+prefix = "apps"
+url = "https://your-app-domain.com/mcp"
+
+[pos]
+embedded = false
+
+[build]
+automatically_update_urls_on_dev = true
+dev_store_url = "test-hey-my.myshopify.com"

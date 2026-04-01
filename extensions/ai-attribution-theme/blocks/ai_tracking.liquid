@@ -1,0 +1,37 @@
+{% comment %}
+  AI Attribution Tracking Block
+  Injects UTM parameters into cart attributes for AI agent attribution.
+  This bypasses blocked Referrer headers common with AI agents.
+  
+  The JavaScript code is loaded from assets/ai_tracking.js via the schema.
+{% endcomment %}
+
+{% schema %}
+{
+  "name": "AI Agent Attribution",
+  "target": "body",
+  "javascript": "ai_tracking.js",
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "enable_tracking",
+      "label": "Enable AI Attribution Tracking",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "debug_mode",
+      "label": "Enable Debug Logging",
+      "default": false,
+      "info": "Logs attribution events to browser console"
+    },
+    {
+      "type": "text",
+      "id": "custom_utm_source",
+      "label": "Custom UTM Source Filter",
+      "default": "ai_agent",
+      "info": "Only track sessions with this utm_source value"
+    }
+  ]
+}
+{% endschema %}

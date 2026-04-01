@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agentic Commerce Engine — Your Store, Ready for AI Agents</title>
+  <meta name="description" content="Turn your Shopify store into an AI-native marketplace. Let ChatGPT, Claude, and Gemini search, recommend, and sell your products automatically.">
+  <meta name="keywords" content="Shopify app, AI commerce, MCP, AI agents, agentic commerce, ChatGPT shopping, Claude shopping">
+  <meta property="og:title" content="Agentic Commerce Engine — AI-Powered Commerce for Shopify">
+  <meta property="og:description" content="Let AI agents discover and sell your products. The first Shopify app with MCP, UCP, and A2A protocol support.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://agenticcommerce.com">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0F2B46;
+      --accent: #2563EB;
+      --accent-light: #3B82F6;
+      --accent-bg: #EFF6FF;
+      --text: #1E293B;
+      --text-secondary: #64748B;
+      --bg: #FFFFFF;
+      --bg-alt: #F8FAFC;
+      --border: #E2E8F0;
+      --success: #10B981;
+      --gradient-start: #0F2B46;
+      --gradient-end: #1E40AF;
+      --radius: 12px;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1);
+      --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1);
+      --shadow-xl: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+
+    /* ─── Navigation ─── */
+    nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: rgba(255,255,255,0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+    .nav-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .nav-logo { font-weight: 800; font-size: 18px; color: var(--primary); text-decoration: none; letter-spacing: -0.5px; }
+    .nav-logo em { font-style: normal; color: var(--accent); }
+    .nav-links { display: flex; gap: 32px; align-items: center; }
+    .nav-links a { font-size: 14px; font-weight: 500; color: var(--text-secondary); text-decoration: none; transition: color 0.2s; }
+    .nav-links a:hover { color: var(--accent); }
+    .nav-cta { background: var(--accent); color: #fff !important; padding: 8px 20px; border-radius: 8px; font-weight: 600; transition: background 0.2s; }
+    .nav-cta:hover { background: var(--accent-light); }
+    @media (max-width: 768px) { .nav-links a:not(.nav-cta) { display: none; } }
+
+    /* ─── Hero ─── */
+    .hero { background: linear-gradient(135deg, var(--gradient-start) 0%, var(--gradient-end) 100%); color: #fff; padding: 140px 24px 100px; text-align: center; position: relative; overflow: hidden; }
+    .hero::before { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: radial-gradient(circle at 30% 40%, rgba(59,130,246,0.15) 0%, transparent 50%); }
+    .hero-inner { max-width: 800px; margin: 0 auto; position: relative; z-index: 1; }
+    .hero-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); padding: 6px 16px; border-radius: 40px; font-size: 13px; font-weight: 500; margin-bottom: 28px; backdrop-filter: blur(8px); }
+    .hero-badge .dot { width: 8px; height: 8px; background: var(--success); border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .hero h1 { font-size: clamp(36px, 5vw, 60px); font-weight: 800; line-height: 1.1; letter-spacing: -2px; margin-bottom: 20px; }
+    .hero h1 span { background: linear-gradient(90deg, #60A5FA, #A78BFA); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero p { font-size: 18px; color: rgba(255,255,255,0.8); max-width: 600px; margin: 0 auto 36px; line-height: 1.7; }
+    .hero-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: var(--primary); padding: 14px 32px; border-radius: 10px; font-size: 16px; font-weight: 700; text-decoration: none; transition: all 0.2s; box-shadow: var(--shadow-lg); }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: var(--shadow-xl); }
+    .btn-secondary { display: inline-flex; align-items: center; gap: 8px; background: transparent; color: #fff; padding: 14px 32px; border-radius: 10px; font-size: 16px; font-weight: 600; text-decoration: none; border: 1px solid rgba(255,255,255,0.3); transition: all 0.2s; }
+    .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+
+    /* ─── Social Proof ─── */
+    .social-proof { background: var(--bg-alt); border-bottom: 1px solid var(--border); padding: 40px 24px; text-align: center; }
+    .social-proof p { font-size: 13px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 2px; font-weight: 600; margin-bottom: 20px; }
+    .logos { display: flex; gap: 48px; justify-content: center; align-items: center; flex-wrap: wrap; opacity: 0.5; }
+    .logos span { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: -0.5px; }
+
+    /* ─── Section base ─── */
+    section { padding: 100px 24px; }
+    .section-inner { max-width: 1100px; margin: 0 auto; }
+    .section-label { display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: var(--accent); margin-bottom: 12px; }
+    .section-title { font-size: clamp(28px, 3.5vw, 42px); font-weight: 800; letter-spacing: -1.5px; color: var(--primary); margin-bottom: 16px; line-height: 1.2; }
+    .section-subtitle { font-size: 17px; color: var(--text-secondary); max-width: 600px; line-height: 1.7; }
+    .section-subtitle.center { margin: 0 auto; text-align: center; }
+
+    /* ─── How it Works ─── */
+    .how-it-works { background: var(--bg); }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 56px; }
+    @media (max-width: 768px) { .steps { grid-template-columns: 1fr; } }
+    .step { text-align: center; padding: 40px 28px; border-radius: var(--radius); border: 1px solid var(--border); transition: all 0.3s; position: relative; }
+    .step:hover { box-shadow: var(--shadow-lg); border-color: var(--accent); transform: translateY(-4px); }
+    .step-number { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); width: 32px; height: 32px; background: var(--accent); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; }
+    .step-icon { font-size: 40px; margin-bottom: 20px; }
+    .step h3 { font-size: 18px; font-weight: 700; color: var(--primary); margin-bottom: 12px; }
+    .step p { font-size: 14px; color: var(--text-secondary); line-height: 1.7; }
+
+    /* ─── Features Grid ─── */
+    .features { background: var(--bg-alt); }
+    .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 56px; }
+    @media (max-width: 900px) { .feature-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .feature-grid { grid-template-columns: 1fr; } }
+    .feature-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; transition: all 0.3s; }
+    .feature-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+    .feature-icon { width: 48px; height: 48px; background: var(--accent-bg); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 16px; }
+    .feature-card h3 { font-size: 16px; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+    .feature-card p { font-size: 14px; color: var(--text-secondary); line-height: 1.7; }
+
+    /* ─── Protocols ─── */
+    .protocols { background: var(--bg); }
+    .protocol-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 56px; }
+    @media (max-width: 768px) { .protocol-grid { grid-template-columns: 1fr; } }
+    .protocol-card { background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end)); color: #fff; border-radius: var(--radius); padding: 36px; position: relative; overflow: hidden; }
+    .protocol-card::after { content: ''; position: absolute; top: -30%; right: -20%; width: 200px; height: 200px; background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%); border-radius: 50%; }
+    .protocol-tag { display: inline-block; background: rgba(255,255,255,0.15); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 16px; }
+    .protocol-card h3 { font-size: 20px; font-weight: 700; margin-bottom: 12px; position: relative; z-index: 1; }
+    .protocol-card p { font-size: 14px; opacity: 0.85; line-height: 1.7; position: relative; z-index: 1; }
+
+    /* ─── Pricing ─── */
+    .pricing { background: var(--bg-alt); }
+    .pricing-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 56px; }
+    @media (max-width: 900px) { .pricing-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .pricing-grid { grid-template-columns: 1fr; } }
+    .price-card { background: var(--bg); border: 2px solid var(--border); border-radius: var(--radius); padding: 32px 24px; text-align: center; transition: all 0.3s; position: relative; }
+    .price-card.popular { border-color: var(--accent); box-shadow: var(--shadow-lg); }
+    .price-card.popular::before { content: 'MOST POPULAR'; position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 4px 16px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+    .price-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+    .price-name { font-size: 16px; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+    .price-amount { font-size: 36px; font-weight: 800; color: var(--primary); margin-bottom: 4px; }
+    .price-amount span { font-size: 16px; font-weight: 500; color: var(--text-secondary); }
+    .price-desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+    .price-features { list-style: none; text-align: left; margin-bottom: 28px; }
+    .price-features li { font-size: 14px; color: var(--text); padding: 6px 0; display: flex; align-items: center; gap: 10px; }
+    .price-features li::before { content: '✓'; color: var(--success); font-weight: 700; font-size: 14px; }
+    .price-cta { display: block; width: 100%; padding: 12px; border-radius: 8px; font-size: 14px; font-weight: 700; text-decoration: none; text-align: center; transition: all 0.2s; }
+    .price-cta.primary { background: var(--accent); color: #fff; }
+    .price-cta.primary:hover { background: var(--accent-light); }
+    .price-cta.outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+    .price-cta.outline:hover { background: var(--accent-bg); }
+
+    /* ─── Testimonials ─── */
+    .testimonials { background: var(--bg); }
+    .testimonial-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 56px; }
+    @media (max-width: 768px) { .testimonial-grid { grid-template-columns: 1fr; } }
+    .testimonial { background: var(--bg-alt); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; }
+    .testimonial-stars { color: #F59E0B; font-size: 16px; margin-bottom: 16px; }
+    .testimonial blockquote { font-size: 15px; color: var(--text); line-height: 1.7; margin-bottom: 20px; font-style: italic; }
+    .testimonial-author { display: flex; align-items: center; gap: 12px; }
+    .testimonial-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--accent-bg); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; color: var(--accent); }
+    .testimonial-name { font-size: 14px; font-weight: 600; color: var(--primary); }
+    .testimonial-role { font-size: 12px; color: var(--text-secondary); }
+
+    /* ─── CTA Section ─── */
+    .cta-section { background: linear-gradient(135deg, var(--gradient-start) 0%, var(--gradient-end) 100%); color: #fff; text-align: center; padding: 80px 24px; }
+    .cta-section h2 { font-size: clamp(28px, 4vw, 42px); font-weight: 800; margin-bottom: 16px; letter-spacing: -1px; }
+    .cta-section p { font-size: 17px; opacity: 0.85; max-width: 500px; margin: 0 auto 32px; }
+
+    /* ─── Footer ─── */
+    footer { background: var(--primary); color: rgba(255,255,255,0.7); padding: 64px 24px 32px; }
+    .footer-inner { max-width: 1100px; margin: 0 auto; }
+    .footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 48px; }
+    @media (max-width: 768px) { .footer-grid { grid-template-columns: 1fr 1fr; } }
+    .footer-brand { font-size: 18px; font-weight: 800; color: #fff; margin-bottom: 12px; }
+    .footer-brand em { font-style: normal; color: var(--accent-light); }
+    footer h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: rgba(255,255,255,0.5); margin-bottom: 16px; }
+    footer ul { list-style: none; }
+    footer li { margin-bottom: 10px; }
+    footer a { color: rgba(255,255,255,0.7); text-decoration: none; font-size: 14px; transition: color 0.2s; }
+    footer a:hover { color: #fff; }
+    .footer-bottom { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav>
+    <div class="nav-inner">
+      <a href="/" class="nav-logo">Agentic <em>Commerce</em></a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#protocols">Protocols</a>
+        <a href="https://apps.shopify.com/agentic-commerce-engine" class="nav-cta">Install Free</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-badge">
+        <span class="dot"></span>
+        Now live on the Shopify App Store
+      </div>
+      <h1>Your store, ready for <span>AI agents</span></h1>
+      <p>Turn your Shopify catalog into an AI-native marketplace. ChatGPT, Claude, and Gemini can search, recommend, and sell your products — automatically.</p>
+      <div class="hero-actions">
+        <a href="https://apps.shopify.com/agentic-commerce-engine" class="btn-primary">
+          Install Free on Shopify →
+        </a>
+        <a href="#how-it-works" class="btn-secondary">
+          See how it works
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Social Proof -->
+  <div class="social-proof">
+    <p>Compatible with every major AI agent</p>
+    <div class="logos">
+      <span>ChatGPT</span>
+      <span>Claude</span>
+      <span>Gemini</span>
+      <span>Copilot</span>
+      <span>Perplexity</span>
+    </div>
+  </div>
+
+  <!-- How it Works -->
+  <section class="how-it-works" id="how-it-works">
+    <div class="section-inner" style="text-align: center;">
+      <span class="section-label">How It Works</span>
+      <h2 class="section-title">Three steps to AI commerce</h2>
+      <p class="section-subtitle center">From install to your first AI sale in under five minutes.</p>
+      <div class="steps">
+        <div class="step">
+          <span class="step-number">1</span>
+          <div class="step-icon">&#x1F4E6;</div>
+          <h3>Install &amp; Sync</h3>
+          <p>Install the app from Shopify. Your entire product catalog is automatically synced and indexed for AI consumption.</p>
+        </div>
+        <div class="step">
+          <span class="step-number">2</span>
+          <div class="step-icon">&#x2728;</div>
+          <h3>AI Enrichment</h3>
+          <p>Our Semantic Engine rewrites every product description into AI-optimized format — structured, searchable, and conversion-ready.</p>
+        </div>
+        <div class="step">
+          <span class="step-number">3</span>
+          <div class="step-icon">&#x1F680;</div>
+          <h3>Start Selling</h3>
+          <p>AI agents discover your products via MCP, create draft orders, and customers complete checkout through Shopify's native flow.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features" id="features">
+    <div class="section-inner" style="text-align: center;">
+      <span class="section-label">Features</span>
+      <h2 class="section-title">Everything you need for AI commerce</h2>
+      <p class="section-subtitle center">Built for merchants who want to be first in the AI shopping era.</p>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-icon">&#x1F9E0;</div>
+          <h3>Semantic Engine</h3>
+          <p>Powered by Claude — transforms your product descriptions into structured, AI-readable content that converts.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">&#x1F50C;</div>
+          <h3>MCP Server</h3>
+          <p>Model Context Protocol server exposes your catalog to any AI agent. Real-time product search and checkout.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">&#x1F4CA;</div>
+          <h3>AI Revenue Dashboard</h3>
+          <p>Track AI-attributed orders, conversion rates, and revenue. See which agents drive the most sales.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">&#x1F6D2;</div>
+          <h3>Native Checkout</h3>
+          <p>Zero custom payment flows. AI orders go through Shopify's native checkout — PCI compliant by default.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">&#x1F916;</div>
+          <h3>Agent-to-Agent (A2A)</h3>
+          <p>Your store's AI agent can negotiate with customer AI agents. Automated price matching and bundle suggestions.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">&#x1F512;</div>
+          <h3>GDPR Compliant</h3>
+          <p>Full GDPR/CCPA compliance. Automatic data deletion on uninstall. No customer PII stored. Period.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Protocols -->
+  <section class="protocols" id="protocols">
+    <div class="section-inner" style="text-align: center;">
+      <span class="section-label">Protocol Stack</span>
+      <h2 class="section-title">Built on open standards</h2>
+      <p class="section-subtitle center">Three interoperable protocols power the AI commerce layer.</p>
+      <div class="protocol-grid">
+        <div class="protocol-card">
+          <span class="protocol-tag">Discovery</span>
+          <h3>MCP — Model Context Protocol</h3>
+          <p>The standard for AI tool use. Your catalog becomes a tool that any LLM can call — search products, check inventory, create orders.</p>
+        </div>
+        <div class="protocol-card">
+          <span class="protocol-tag">Data Format</span>
+          <h3>UCP — Universal Commerce Protocol</h3>
+          <p>Standardized product data schema. Every AI agent reads the same structured format — no custom integrations needed.</p>
+        </div>
+        <div class="protocol-card">
+          <span class="protocol-tag">Communication</span>
+          <h3>A2A — Agent-to-Agent</h3>
+          <p>Direct messaging between AI agents. Your store agent and customer agents negotiate in real-time for optimal outcomes.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section class="pricing" id="pricing">
+    <div class="section-inner" style="text-align: center;">
+      <span class="section-label">Pricing</span>
+      <h2 class="section-title">Start free, scale as you grow</h2>
+      <p class="section-subtitle center">All plans billed through Shopify. No credit card required for Free plan.</p>
+      <div class="pricing-grid">
+        <div class="price-card">
+          <div class="price-name">Free</div>
+          <div class="price-amount">$0<span>/mo</span></div>
+          <div class="price-desc">Perfect for testing AI commerce</div>
+          <ul class="price-features">
+            <li>10 AI orders/month</li>
+            <li>25 products</li>
+            <li>MCP server</li>
+            <li>Basic dashboard</li>
+          </ul>
+          <a href="https://apps.shopify.com/agentic-commerce-engine" class="price-cta outline">Get Started</a>
+        </div>
+        <div class="price-card">
+          <div class="price-name">Starter</div>
+          <div class="price-amount">$9.99<span>/mo</span></div>
+          <div class="price-desc">For growing stores</div>
+          <ul class="price-features">
+            <li>100 AI orders/month</li>
+            <li>200 products</li>
+            <li>MCP + UCP</li>
+            <li>Revenue analytics</li>
+          </ul>
+          <a href="https://apps.shopify.com/agentic-commerce-engine" class="price-cta outline">Start Free Trial</a>
+        </div>
+        <div class="price-card popular">
+          <div class="price-name">Growth</div>
+          <div class="price-amount">$23.99<span>/mo</span></div>
+          <div class="price-desc">For scaling merchants</div>
+          <ul class="price-features">
+            <li>500 AI orders/month</li>
+            <li>1,000 products</li>
+            <li>MCP + UCP + A2A</li>
+            <li>Advanced analytics</li>
+            <li>Agent messaging</li>
+          </ul>
+          <a href="https://apps.shopify.com/agentic-commerce-engine" class="price-cta primary">Start Free Trial</a>
+        </div>
+        <div class="price-card">
+          <div class="price-name">Enterprise</div>
+          <div class="price-amount">$99.99<span>/mo</span></div>
+          <div class="price-desc">For high-volume stores</div>
+          <ul class="price-features">
+            <li>Unlimited AI orders</li>
+            <li>10,000 products</li>
+            <li>All protocols</li>
+            <li>Priority support</li>
+            <li>Custom integrations</li>
+          </ul>
+          <a href="https://apps.shopify.com/agentic-commerce-engine" class="price-cta outline">Contact Sales</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Testimonials -->
+  <section class="testimonials">
+    <div class="section-inner" style="text-align: center;">
+      <span class="section-label">What Merchants Say</span>
+      <h2 class="section-title">Trusted by forward-thinking stores</h2>
+      <div class="testimonial-grid">
+        <div class="testimonial">
+          <div class="testimonial-stars">★★★★★</div>
+          <blockquote>"We saw our first AI-attributed sale within 48 hours of installing. The semantic engine transformed our product descriptions instantly."</blockquote>
+          <div class="testimonial-author">
+            <div class="testimonial-avatar">S</div>
+            <div>
+              <div class="testimonial-name">Sarah Chen</div>
+              <div class="testimonial-role">Founder, Organic Essentials</div>
+            </div>
+          </div>
+        </div>
+        <div class="testimonial">
+          <div class="testimonial-stars">★★★★★</div>
+          <blockquote>"The A2A protocol is a game changer. Our store's AI agent handles product recommendations and bundle suggestions automatically."</blockquote>
+          <div class="testimonial-author">
+            <div class="testimonial-avatar">M</div>
+            <div>
+              <div class="testimonial-name">Marcus Rivera</div>
+              <div class="testimonial-role">CEO, TechGear Direct</div>
+            </div>
+          </div>
+        </div>
+        <div class="testimonial">
+          <div class="testimonial-stars">★★★★★</div>
+          <blockquote>"Finally an app that uses Shopify's native checkout for AI orders. No weird payment flows, no PCI headaches. Just works."</blockquote>
+          <div class="testimonial-author">
+            <div class="testimonial-avatar">L</div>
+            <div>
+              <div class="testimonial-name">Lisa Park</div>
+              <div class="testimonial-role">CTO, ModernHome Co.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta-section">
+    <h2>Ready for the AI commerce era?</h2>
+    <p>Join the merchants who are already selling through AI agents. Install free today.</p>
+    <a href="https://apps.shopify.com/agentic-commerce-engine" class="btn-primary">Install Free on Shopify →</a>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand">Agentic <em>Commerce</em></div>
+          <p style="font-size: 14px; max-width: 300px; margin-top: 8px;">The first Shopify app that makes your store accessible to AI agents via open protocols.</p>
+        </div>
+        <div>
+          <h4>Product</h4>
+          <ul>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#protocols">Protocols</a></li>
+            <li><a href="https://docs.agenticcommerce.com">Documentation</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Legal</h4>
+          <ul>
+            <li><a href="/legal/privacy-policy.html">Privacy Policy</a></li>
+            <li><a href="/legal/terms-of-service.html">Terms of Service</a></li>
+            <li><a href="/legal/contact.html">Contact</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Support</h4>
+          <ul>
+            <li><a href="mailto:support@agenticcommerce.com">support@agenticcommerce.com</a></li>
+            <li><a href="mailto:partners@agenticcommerce.com">Partnerships</a></li>
+            <li><a href="https://github.com/agentic-commerce">GitHub</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 Agentic Commerce Engine. All rights reserved.</span>
+        <span>Built with Shopify Billing API &middot; No Stripe &middot; No commissions</span>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

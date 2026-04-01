@@ -1,0 +1,26 @@
+# Agentic Commerce - Robots.txt
+User-agent: *
+Allow: /
+
+# Sitemap
+Sitemap: https://agentic-commerce.com/sitemap.xml
+
+# Block sensitive paths
+Disallow: /api/
+Disallow: /_next/
+Disallow: /admin/
+
+# Crawl-delay for polite crawling
+Crawl-delay: 1
+
+# GPTBot (OpenAI)
+User-agent: GPTBot
+Allow: /
+
+# ClaudeBot (Anthropic)
+User-agent: ClaudeBot
+Allow: /
+
+# Google
+User-agent: Googlebot
+Allow: /

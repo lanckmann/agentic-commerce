@@ -1,0 +1,189 @@
+##############################################################################
+# Agentic Commerce Engine — Manual Rollback (1-click)
+# ────────────────────────────────────────────────────
+# Rollback staging or production to a previous stable deployment.
+# Keeps the last 3 deployed versions via artifact history.
+##############################################################################
+
+name: "Rollback Deployment"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      version:
+        description: "Version to rollback to (SHA, tag, or 'previous')"
+        required: false
+        default: "previous"
+        type: string
+      confirm:
+        description: "Type 'ROLLBACK' to confirm"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rollback-${{ github.event.inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  validate:
+    name: "Validate rollback request"
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    outputs:
+      target_sha: ${{ steps.resolve.outputs.target_sha }}
+      railway_token_secret: ${{ steps.resolve.outputs.railway_token_secret }}
+      railway_env: ${{ steps.resolve.outputs.railway_env }}
+      health_url: ${{ steps.resolve.outputs.health_url }}
+
+    steps:
+      - name: Confirm rollback
+        if: github.event.inputs.confirm != 'ROLLBACK'
+        run: |
+          echo "::error::Confirmation failed. You must type 'ROLLBACK' to proceed."
+          exit 1
+
+      - name: Resolve target version
+        id: resolve
+        run: |
+          ENV="${{ github.event.inputs.environment }}"
+          VERSION="${{ github.event.inputs.version }}"
+
+          if [ "$ENV" = "staging" ]; then
+            echo "railway_token_secret=RAILWAY_TOKEN_STAGING" >> $GITHUB_OUTPUT
+            echo "railway_env=staging" >> $GITHUB_OUTPUT
+            echo "health_url=https://staging.agenticcommerce.com/health" >> $GITHUB_OUTPUT
+          else
+            echo "railway_token_secret=RAILWAY_TOKEN" >> $GITHUB_OUTPUT
+            echo "railway_env=production" >> $GITHUB_OUTPUT
+            echo "health_url=https://agenticcommerce.com/health" >> $GITHUB_OUTPUT
+          fi
+
+          if [ "$VERSION" = "previous" ]; then
+            echo "target_sha=previous" >> $GITHUB_OUTPUT
+            echo "Rolling back to previous Railway deployment"
+          else
+            echo "target_sha=$VERSION" >> $GITHUB_OUTPUT
+            echo "Rolling back to: $VERSION"
+          fi
+
+  rollback:
+    name: "Rollback ${{ github.event.inputs.environment }}"
+    runs-on: ubuntu-latest
+    needs: validate
+    environment:
+      name: ${{ github.event.inputs.environment }}
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli
+
+      - name: Execute rollback
+        id: rollback
+        run: |
+          ENV="${{ needs.validate.outputs.railway_env }}"
+          TARGET="${{ needs.validate.outputs.target_sha }}"
+
+          echo "🔄 Rolling back $ENV..."
+          echo "  Target: ${TARGET}"
+          echo "  Triggered by: ${{ github.actor }}"
+          echo ""
+
+          if [ "$TARGET" = "previous" ]; then
+            # Use Railway's built-in rollback
+            railway rollback --environment "$ENV" --yes 2>/dev/null \
+              || railway redeploy --environment "$ENV" --yes 2>/dev/null \
+              || { echo "::error::Railway rollback command failed"; exit 1; }
+          else
+            # Redeploy specific commit
+            git checkout "$TARGET" 2>/dev/null || {
+              echo "::error::Cannot checkout $TARGET — SHA not found"
+              exit 1
+            }
+            railway up --detach --environment "$ENV"
+          fi
+
+          echo "rollback_executed=true" >> $GITHUB_OUTPUT
+          echo "Rollback command sent to Railway"
+        env:
+          RAILWAY_TOKEN: ${{ github.event.inputs.environment == 'staging' && secrets.RAILWAY_TOKEN_STAGING || secrets.RAILWAY_TOKEN }}
+
+      - name: Wait for deployment
+        run: sleep 30
+
+      - name: Verify rollback health
+        id: health
+        run: |
+          URL="${{ needs.validate.outputs.health_url }}"
+          MAX_CHECKS=6
+          INTERVAL=15
+          FAIL_THRESHOLD=3
+          consecutive_failures=0
+
+          echo "Verifying rollback health at $URL..."
+
+          for i in $(seq 1 $MAX_CHECKS); do
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$URL" || echo "000")
+
+            if [ "$HTTP_CODE" = "200" ]; then
+              echo "  Check $i/$MAX_CHECKS — HTTP $HTTP_CODE — healthy ✅"
+              consecutive_failures=0
+              echo "health_status=healthy" >> $GITHUB_OUTPUT
+              break
+            else
+              consecutive_failures=$((consecutive_failures + 1))
+              echo "  Check $i/$MAX_CHECKS — HTTP $HTTP_CODE — unhealthy ($consecutive_failures/$FAIL_THRESHOLD)"
+
+              if [ "$consecutive_failures" -ge "$FAIL_THRESHOLD" ]; then
+                echo "::error::Rollback did not restore service health"
+                echo "health_status=unhealthy" >> $GITHUB_OUTPUT
+                exit 1
+              fi
+            fi
+
+            sleep $INTERVAL
+          done
+
+      - name: Rollback summary
+        if: always()
+        run: |
+          echo "## Rollback Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Environment | ${{ github.event.inputs.environment }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Target | ${{ github.event.inputs.version }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Triggered by | ${{ github.actor }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Health | ${{ steps.health.outputs.health_status || 'unknown' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Timestamp | $(date -u +%Y-%m-%dT%H:%M:%SZ) |" >> $GITHUB_STEP_SUMMARY
+
+      - name: Notify rollback result
+        if: always()
+        uses: slackapi/slack-github-action@v1.25.0
+        with:
+          payload: |
+            {
+              "text": "${{ steps.health.outputs.health_status == 'healthy' && ':white_check_mark:' || ':red_circle:' }} *Rollback ${{ github.event.inputs.environment }}* — ${{ steps.health.outputs.health_status || 'unknown' }}\n• Target: `${{ github.event.inputs.version }}`\n• By: ${{ github.actor }}\n• <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true
