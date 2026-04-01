@@ -98,7 +98,7 @@ jobs:
 
       - name: Run tests
         if: ${{ github.event.inputs.skip_tests != 'true' }}
-        run: npm run test:unit -- --forceExit
+        run: npm run test:unit
         env:
           NODE_ENV: test
           LOG_LEVEL: silent
