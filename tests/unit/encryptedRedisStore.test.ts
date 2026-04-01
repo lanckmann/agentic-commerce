@@ -105,7 +105,7 @@ const TEST_PII: TestData = {
 const SENSITIVE_DATA = {
   ssn: '123-45-6789',
   creditCard: '4111-1111-1111-1111',
-  apiKey: 'sk_live_very_secret_key_12345',
+  apiKey: 'secret_live_very_secret_key_12345',
 };
 
 // ── Tests ────────────────────────────────────────────────────────────────

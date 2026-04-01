@@ -247,7 +247,7 @@ describe('MCP Schemas', () => {
     it('should reject invalid token_type', () => {
       const result = PaymentCredentialSchema.safeParse({
         token: 'abc',
-        token_type: 'stripe',
+        token_type: 'invalid_provider',
       });
       expect(result.success).toBe(false);
     });

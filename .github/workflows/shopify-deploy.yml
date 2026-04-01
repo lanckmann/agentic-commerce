@@ -9,7 +9,7 @@ name: Shopify App Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - 'extensions/**'
       - 'shopify.app.toml'
