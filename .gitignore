@@ -40,5 +40,6 @@ dump.rdb
 node_modules_old/
 k6.exe
 
-# Claude Code local settings
+# Claude Code & Windsurf local settings
 .claude/
+.windsurf/
