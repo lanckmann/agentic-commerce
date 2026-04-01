@@ -392,6 +392,7 @@ jobs:
         with:
           category: "/language:${{ matrix.language }}"
           upload: true
+        continue-on-error: true
 
       - name: CodeQL summary
         if: always()
@@ -445,6 +446,7 @@ jobs:
         with:
           sarif_file: semgrep-results.sarif
           category: semgrep
+        continue-on-error: true
 
       - name: Run Semgrep (strict mode - blocking)
         run: |

@@ -245,7 +245,7 @@ vi.mock("../../src/middleware/tracing.js", () => ({
 }));
 
 // ─── Import MCP Server (after all mocks) ────────────────────────────────
-const { createMCPServer } = await import("../../src/mcp/mcpServer.js");
+const { createMCPCatalogServer: createMCPServer } = await import("../../src/mcp/mcpServer.js");
 
 // ─── Mock Data ──────────────────────────────────────────────────────────
 

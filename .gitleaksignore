@@ -1,0 +1,5 @@
+# False positives — test fixture data, not real secrets
+edfe4809dadeacbccc7058dafb1cd8c800bf10d8:frontend/src/__tests__/emptyStates.test.ts:generic-api-key:26
+edfe4809dadeacbccc7058dafb1cd8c800bf10d8:tests/contract/mcp-tools.contract.test.ts:generic-api-key:422
+edfe4809dadeacbccc7058dafb1cd8c800bf10d8:tests/unit/encryptedRedisStore.test.ts:generic-api-key:108
+edfe4809dadeacbccc7058dafb1cd8c800bf10d8:tests/unit/security.test.ts:generic-api-key:308
