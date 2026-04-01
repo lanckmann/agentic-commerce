@@ -131,20 +131,20 @@ test.describe('MCP Tool: complete_checkout', () => {
     expect([400, 422]).toContain(response.status());
   });
 
-  test('POST /mcp/tools/complete_checkout rejects stripe token_type', async ({ request }) => {
+  test('POST /mcp/tools/complete_checkout rejects invalid token_type', async ({ request }) => {
     const response = await request.post('/mcp/tools/complete_checkout', {
       data: {
         merchant_domain: 'test-store.myshopify.com',
         checkout_id: 'gid://shopify/DraftOrder/1',
         credential: {
           token: 'test',
-          token_type: 'stripe', // Should be rejected
+          token_type: 'invalid_provider', // Should be rejected — only shopify_payments is valid
         },
         idempotency_key: 'test-key',
       },
     });
 
-    // Stripe is not a valid token_type anymore
+    // Only shopify_payments is a valid token_type
     expect([400, 422]).toContain(response.status());
   });
 });
