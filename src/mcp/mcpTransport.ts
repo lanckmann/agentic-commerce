@@ -9,6 +9,7 @@ import crypto from "crypto";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import rateLimit from "express-rate-limit";
 import express from "express";
 
@@ -208,7 +209,7 @@ export function createTransportManager(): TransportManager {
           });
         });
 
-        await mcpServer.connect(transport);
+        await mcpServer.connect(transport as unknown as Transport);
       });
     },
 
@@ -245,7 +246,7 @@ export function createTransportManager(): TransportManager {
 
     async startStdio(mcpServer: Server): Promise<void> {
       const transport = new StdioServerTransport();
-      await mcpServer.connect(transport);
+      await mcpServer.connect(transport as unknown as Transport);
       logger.info("MCP Catalog Server started on stdio");
     },
   };

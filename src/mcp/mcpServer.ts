@@ -12,6 +12,7 @@ import {
   ReadResourceRequestSchema,
   type CallToolRequest,
 } from "@modelcontextprotocol/sdk/types.js";
+import type { AnyObjectSchema } from "@modelcontextprotocol/sdk/server/zod-compat.js";
 
 import { withSpan } from "../lib/telemetry.js";
 import { recordMcpToolLatency, recordMcpRequest, recordCheckoutAttempt } from "../services/sloService.js";
@@ -108,7 +109,7 @@ export class MCPCatalogServer {
   }
 
   private setupHandlers(): void {
-    this.server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    this.server.setRequestHandler(ListToolsRequestSchema as unknown as AnyObjectSchema, async () => ({
       tools: [
         getSearchCatalogTool(),
         getCreateCheckoutSessionTool(),
@@ -119,7 +120,7 @@ export class MCPCatalogServer {
       ],
     }));
 
-    this.server.setRequestHandler(CallToolRequestSchema, async (request: CallToolRequest) => {
+    this.server.setRequestHandler(CallToolRequestSchema as unknown as AnyObjectSchema, async (request: CallToolRequest) => {
       const toolName = request.params.name;
       const start = Date.now();
 
@@ -196,7 +197,7 @@ export class MCPCatalogServer {
       }
     });
 
-    this.server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+    this.server.setRequestHandler(ListResourcesRequestSchema as unknown as AnyObjectSchema, async () => ({
       resources: [
         {
           uri: "ucp://capabilities",
@@ -208,7 +209,7 @@ export class MCPCatalogServer {
       ],
     }));
 
-    this.server.setRequestHandler(ReadResourceRequestSchema, async (request: { params: { uri: string } }) => {
+    this.server.setRequestHandler(ReadResourceRequestSchema as unknown as AnyObjectSchema, async (request: { params: { uri: string } }) => {
       if (request.params.uri === "ucp://capabilities") {
         return {
           contents: [

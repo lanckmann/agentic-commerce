@@ -252,9 +252,18 @@ App (OpenTelemetry SDK) --> OTLP Exporter --> Grafana Cloud
 | Runtime | Node.js 20, Express 5, TypeScript 5.6 |
 | Database | PostgreSQL 16 (Prisma 5), Redis Stack (RediSearch) |
 | AI | Anthropic Claude SDK, OpenTelemetry |
+| MCP | @modelcontextprotocol/sdk ^1.0.0 (resolves to 1.27.x) |
 | Frontend | React 18, Shopify Polaris 13, App Bridge v3, Vite |
 | Queue | BullMQ (Redis-backed) |
 | Testing | Vitest (1200+ tests), Playwright (E2E), k6 (perf) |
 | CI/CD | GitHub Actions, Docker |
 | Hosting | Railway / Fly.io |
 | Observability | OpenTelemetry, Grafana Cloud (Tempo, Mimir, Loki) |
+
+### Notes de compatibilite MCP SDK
+
+Le SDK MCP v1.27.x utilise `zod/v4` pour ses types internes. Avec `moduleResolution: "NodeNext"`,
+les schemas (ex: `ListToolsRequestSchema`) et les transports (`SSEServerTransport`, `StdioServerTransport`)
+necessitent des casts de type explicites (`as unknown as AnyObjectSchema` / `as unknown as Transport`)
+pour satisfaire le compilateur TypeScript. Ces casts sont sans impact au runtime car les types sont
+compatibles a l'execution — c'est uniquement un probleme de resolution de types entre zod v3/v4.
