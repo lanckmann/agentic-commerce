@@ -9,7 +9,7 @@ RUN apk add --no-cache openssl
 COPY package*.json ./
 COPY prisma/ ./prisma/
 
-RUN npm ci --only=production=false
+RUN npm ci
 
 # Generate Prisma client
 RUN npx prisma generate
