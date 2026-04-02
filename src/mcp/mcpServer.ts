@@ -4,6 +4,7 @@
  * Single Responsibility: MCP protocol configuration
  */
 
+import type { Express } from "express";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema,
@@ -18,6 +19,10 @@ import { withSpan } from "../lib/telemetry.js";
 import { recordMcpToolLatency, recordMcpRequest, recordCheckoutAttempt } from "../services/sloService.js";
 import { NotFoundError } from "../errors/index.js";
 import { ShopifyClient } from "../shopifyClient.js";
+import { createExpressApp } from "../app.js";
+import { createTransportManager } from "./mcpTransport.js";
+import { setupAllRoutes } from "../routes/index.js";
+import { logger } from "../utils/logger.js";
 import {
   MCPServerConfig,
   CatalogDataProvider,
@@ -102,6 +107,30 @@ export class MCPCatalogServer {
 
   setCheckoutProvider(provider: CheckoutProvider): void {
     this.checkoutProvider = provider;
+  }
+
+  /**
+   * Create a fully configured Express app with security middlewares,
+   * MCP transport routes (SSE + message), and all application routes.
+   */
+  start(): Express {
+    // 1. Create Express app with full security stack (Helmet, CORS, CSRF, rate limiting, etc.)
+    const app = createExpressApp();
+
+    // 2. Setup MCP transport routes (SSE and message endpoints)
+    const transportManager = createTransportManager();
+    transportManager.setupSSERoute(app, this.server);
+    transportManager.setupMessageRoute(app, this.server);
+
+    // 3. Setup all application routes (health, feeds, webhooks, admin, etc.)
+    setupAllRoutes(app, {
+      config: this.config,
+      dataProvider: this.dataProvider,
+    });
+
+    logger.info({ serverName: this.config.serverName }, "[MCPCatalogServer] Express app started with full middleware stack");
+
+    return app;
   }
 
   getCheckoutProvider(): CheckoutProvider | null {

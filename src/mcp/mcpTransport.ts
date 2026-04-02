@@ -6,6 +6,7 @@
 
 import { Express, Request, Response } from "express";
 import crypto from "crypto";
+import type { IncomingMessage, ServerResponse } from "http";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -236,7 +237,12 @@ export function createTransportManager(): TransportManager {
         }
 
         try {
-          await transport.handlePostMessage(req, res);
+          const handlePost = transport.handlePostMessage.bind(transport) as (
+            req: IncomingMessage,
+            res: ServerResponse,
+            parsedBody?: unknown,
+          ) => Promise<void>;
+          await handlePost(req, res, req.body);
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : "Unknown error";
           res.status(500).json({ error: errorMessage });
