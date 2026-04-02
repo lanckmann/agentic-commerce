@@ -4,6 +4,7 @@
  * Single Responsibility: MCP protocol configuration
  */
 
+import express, { Express } from "express";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema,
@@ -18,6 +19,7 @@ import { withSpan } from "../lib/telemetry.js";
 import { recordMcpToolLatency, recordMcpRequest, recordCheckoutAttempt } from "../services/sloService.js";
 import { NotFoundError } from "../errors/index.js";
 import { ShopifyClient } from "../shopifyClient.js";
+import { createTransportManager } from "./mcpTransport.js";
 import {
   MCPServerConfig,
   CatalogDataProvider,
@@ -102,6 +104,18 @@ export class MCPCatalogServer {
 
   setCheckoutProvider(provider: CheckoutProvider): void {
     this.checkoutProvider = provider;
+  }
+
+  /**
+   * Create a minimal Express app with MCP transport routes (SSE + message).
+   * Useful for integration tests and standalone MCP server usage.
+   */
+  start(): Express {
+    const app = express();
+    const transportManager = createTransportManager();
+    transportManager.setupSSERoute(app, this.server);
+    transportManager.setupMessageRoute(app, this.server);
+    return app;
   }
 
   getCheckoutProvider(): CheckoutProvider | null {

@@ -383,6 +383,7 @@ function sendMCPMessage(
 describe("MCP End-to-End Flow Integration", () => {
   let server: http.Server;
   let sseConnections: http.ClientRequest[] = [];
+  let mcpInternalServer: ReturnType<ReturnType<typeof createMCPServer>["getServer"]>;
 
   beforeAll(async () => {
     process.env.MCP_API_KEY = TEST_MCP_API_KEY;
@@ -420,15 +421,19 @@ describe("MCP End-to-End Flow Integration", () => {
       completeCheckoutWithToken: vi.fn().mockResolvedValue(MOCK_COMPLETE_CHECKOUT),
     });
 
-    const app = await mcpServer.start();
+    mcpInternalServer = mcpServer.getServer();
+
+    const app = mcpServer.start();
     server = app.listen(0);
     await new Promise<void>((resolve) => server.on("listening", resolve));
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     for (const req of sseConnections) req.destroy();
     sseConnections = [];
     mockRedisStore = {};
+    // Close the MCP protocol server's transport so the next test can reconnect
+    try { await mcpInternalServer.close(); } catch { /* ignore if not connected */ }
   });
 
   afterAll(async () => {
