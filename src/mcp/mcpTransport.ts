@@ -236,7 +236,7 @@ export function createTransportManager(): TransportManager {
         }
 
         try {
-          await transport.handlePostMessage(req, res);
+          await transport.handlePostMessage(req, res, req.body);
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : "Unknown error";
           res.status(500).json({ error: errorMessage });

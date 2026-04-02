@@ -244,8 +244,10 @@ vi.mock("../../src/middleware/tracing.js", () => ({
   requestTracing: vi.fn().mockReturnValue((_req: any, _res: any, next: any) => next()),
 }));
 
-// ─── Import MCP Server (after all mocks) ────────────────────────────────
+// ─── Import MCP Server and Transport (after all mocks) ───────────────────
 const { createMCPCatalogServer: createMCPServer } = await import("../../src/mcp/mcpServer.js");
+const { createTransportManager } = await import("../../src/mcp/mcpTransport.js");
+const { default: express } = await import("express");
 
 // ─── Mock Data ──────────────────────────────────────────────────────────
 
@@ -383,6 +385,7 @@ function sendMCPMessage(
 describe("MCP End-to-End Flow Integration", () => {
   let server: http.Server;
   let sseConnections: http.ClientRequest[] = [];
+  let mcpInternalServer: ReturnType<ReturnType<typeof createMCPServer>["getServer"]>;
 
   beforeAll(async () => {
     process.env.MCP_API_KEY = TEST_MCP_API_KEY;
@@ -420,15 +423,24 @@ describe("MCP End-to-End Flow Integration", () => {
       completeCheckoutWithToken: vi.fn().mockResolvedValue(MOCK_COMPLETE_CHECKOUT),
     });
 
-    const app = await mcpServer.start();
+    mcpInternalServer = mcpServer.getServer();
+
+    // Build Express app with MCP transport routes (mcpServer has no .start())
+    const app = express();
+    const transportManager = createTransportManager();
+    transportManager.setupSSERoute(app, mcpInternalServer);
+    transportManager.setupMessageRoute(app, mcpInternalServer);
+
     server = app.listen(0);
     await new Promise<void>((resolve) => server.on("listening", resolve));
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     for (const req of sseConnections) req.destroy();
     sseConnections = [];
     mockRedisStore = {};
+    // Close the MCP protocol server's transport so the next test can reconnect
+    try { await mcpInternalServer.close(); } catch { /* ignore if not connected */ }
   });
 
   afterAll(async () => {
