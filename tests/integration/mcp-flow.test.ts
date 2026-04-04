@@ -244,8 +244,10 @@ vi.mock("../../src/middleware/tracing.js", () => ({
   requestTracing: vi.fn().mockReturnValue((_req: any, _res: any, next: any) => next()),
 }));
 
-// ─── Import MCP Server (after all mocks) ────────────────────────────────
+// ─── Import MCP Server and Transport (after all mocks) ───────────────────
 const { createMCPCatalogServer: createMCPServer } = await import("../../src/mcp/mcpServer.js");
+const { createTransportManager } = await import("../../src/mcp/mcpTransport.js");
+const { default: express } = await import("express");
 
 // ─── Mock Data ──────────────────────────────────────────────────────────
 
