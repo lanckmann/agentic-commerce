@@ -6,10 +6,12 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
+    "prebuild": "node -e \"const fs=require('fs'),p='node_modules/.prisma/client';try{fs.rmSync(p,{recursive:true,force:true})}catch(e){}\"",
     "build": "prisma generate && tsc",
     "start": "node dist/server.js",
     "dev": "ts-node src/index.ts",
-    "lint": "eslint src/**/*.ts",
+    "lint": "eslint --ext .ts,.tsx src",
+    "lint:fix": "eslint --ext .ts,.tsx src --fix",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
