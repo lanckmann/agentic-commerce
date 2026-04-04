@@ -27,8 +27,8 @@ const HEALTH_CHECK_PATH = path.resolve(
   "src/services/healthCheckService.ts"
 );
 
-const rateLimitSource = fs.readFileSync(RATE_LIMIT_PATH, "utf-8");
-const healthCheckSource = fs.readFileSync(HEALTH_CHECK_PATH, "utf-8");
+const rateLimitSource = fs.readFileSync(RATE_LIMIT_PATH, "utf-8").replace(/\r\n/g, "\n");
+const healthCheckSource = fs.readFileSync(HEALTH_CHECK_PATH, "utf-8").replace(/\r\n/g, "\n");
 
 // ── Structural tests ─────────────────────────────────────────────────────────
 

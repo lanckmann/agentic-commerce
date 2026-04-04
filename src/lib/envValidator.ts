@@ -79,9 +79,12 @@ let cachedEnv: Env | null = null;
  * The app will refuse to start in production if any of these are missing.
  */
 const PRODUCTION_REQUIRED_SECRETS = [
-  { key: "PII_ENCRYPTION_KEY", fallbackKey: "ENCRYPTION_SECRET", description: "PII encryption (AES-256-GCM)" },
-  { key: "AUDIT_HMAC_SECRET", fallbackKey: "MCP_API_KEY", description: "Audit log HMAC integrity" },
+  { key: "PII_ENCRYPTION_KEY", fallbackKey: null, description: "PII encryption (AES-256-GCM)" },
+  { key: "AUDIT_HMAC_SECRET", fallbackKey: null, description: "Audit log HMAC integrity" },
+  { key: "SESSION_SECRET", fallbackKey: null, description: "Express session signing" },
   { key: "SHOPIFY_API_SECRET", fallbackKey: null, description: "Shopify webhook verification" },
+  { key: "DATABASE_URL", fallbackKey: null, description: "PostgreSQL connection string" },
+  { key: "REDIS_URL", fallbackKey: null, description: "Redis connection string" },
 ] as const;
 
 /**
@@ -176,14 +179,22 @@ export function getRequiredSecret(
   const primaryValue = process.env[primaryKey];
   if (primaryValue) return primaryValue;
 
-  const fallbackValue = fallbackKey ? process.env[fallbackKey] : undefined;
-  if (fallbackValue) return fallbackValue;
-
+  // In production, ONLY the primary key is accepted — no fallbacks
   if (isProduction()) {
     throw new Error(
       `[SECURITY] Required secret ${primaryKey} is not set. ` +
-      `Application cannot run in production without this secret.`
+      `Application cannot run in production without this secret. ` +
+      `Generate with: openssl rand -base64 32`
     );
+  }
+
+  // In development/test, allow fallback key
+  const fallbackValue = fallbackKey ? process.env[fallbackKey] : undefined;
+  if (fallbackValue) {
+    logger.warn(
+      `[EnvValidator] Using fallback ${fallbackKey} for ${primaryKey} - DO NOT USE IN PRODUCTION!`
+    );
+    return fallbackValue;
   }
 
   if (devFallback) {
