@@ -60,7 +60,14 @@ export type ServerAnalyticsEvent =
   // Webhooks
   | 'webhook_received'
   | 'webhook_processed'
-  | 'webhook_failed';
+  | 'webhook_failed'
+  // Retention (AARRR)
+  | 'daily_active_merchant'
+  | 'weekly_ai_interactions'
+  | 'monthly_revenue_via_ai'
+  // Referral (AARRR)
+  | 'share_link_generated'
+  | 'referred_merchant_installed';
 
 // ─── Event Properties ──────────────────────────────────────────────────────
 
@@ -525,6 +532,55 @@ export const ServerAnalyticsEvents = {
   activationMilestoneReached: (shopDomain: string, milestone: string) => {
     trackServerEvent('activation_milestone_reached', shopDomain, {
       milestone,
+    });
+  },
+
+  // ─── Retention (AARRR) ────────────────────────────────────────────────────
+
+  // Track daily active merchant (call on any meaningful merchant action)
+  dailyActiveMerchant: (shopDomain: string, actionType?: string) => {
+    trackServerEvent('daily_active_merchant', shopDomain, {
+      milestone: 'daily_active',
+      feature_name: actionType,
+    });
+  },
+
+  // Track weekly AI interaction count
+  weeklyAiInteractions: (shopDomain: string, count: number, weekStart: string) => {
+    trackServerEvent('weekly_ai_interactions', shopDomain, {
+      products_audited: count, // reuse field for count
+      milestone: `week_${weekStart}`,
+    });
+  },
+
+  // Track monthly revenue generated via AI
+  monthlyRevenueViaAi: (shopDomain: string, revenue: number, currency: string, month: string) => {
+    trackServerEvent('monthly_revenue_via_ai', shopDomain, {
+      order_total: revenue,
+      currency,
+      milestone: `month_${month}`,
+    });
+  },
+
+  // ─── Referral (AARRR) ────────────────────────────────────────────────────
+
+  // Track share link generated
+  shareLinkGenerated: (shopDomain: string, channel?: string) => {
+    trackServerEvent('share_link_generated', shopDomain, {
+      attribution_source: channel || 'direct',
+    });
+  },
+
+  // Track referred merchant installation
+  referredMerchantInstalled: (
+    referrerDomain: string,
+    newMerchantDomain: string,
+    referralCode?: string
+  ) => {
+    trackServerEvent('referred_merchant_installed', referrerDomain, {
+      shop_domain: newMerchantDomain,
+      utm_source: 'referral',
+      utm_campaign: referralCode,
     });
   },
 };

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { SkeletonBodyText, Page, Card } from "@shopify/polaris";
+import { useAppStore } from "./stores/useAppStore";
 
 // Lazy-load all pages for code splitting
 const Dashboard = lazy(() => import("./Dashboard").then(m => ({ default: m.Dashboard })));
@@ -18,6 +19,7 @@ const RateLimitPage = lazy(() => import("./pages/RateLimitPage").then(m => ({ de
 const ExportsPage = lazy(() => import("./pages/ExportsPage").then(m => ({ default: m.ExportsPage })));
 const LoginPage = lazy(() => import("./pages/LoginPage").then(m => ({ default: m.LoginPage })));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage").then(m => ({ default: m.NotFoundPage })));
+const OnboardingPage = lazy(() => import("./OnboardingWizard").then(m => ({ default: m.OnboardingWizard })));
 
 // Skeleton fallback component
 function PageSkeleton() {
@@ -30,24 +32,37 @@ function PageSkeleton() {
   );
 }
 
+// Guard: redirect to onboarding if not completed
+function RequireOnboarding({ children }: { children: React.ReactNode }) {
+  const onboardingCompleted = useAppStore((s) => s.onboardingCompleted);
+  if (!onboardingCompleted) {
+    return <Navigate to="/onboarding" replace />;
+  }
+  return <>{children}</>;
+}
+
 export function AppRoutes() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/analytics" element={<AnalyticsFunnel />} />
-        <Route path="/loyalty" element={<LoyaltyPage />} />
-        <Route path="/api-keys" element={<ApiKeysPage />} />
-        <Route path="/templates" element={<TemplatesPage />} />
-        <Route path="/a2a" element={<A2AInboxPage />} />
-        <Route path="/billing" element={<BillingPage />} />
-        <Route path="/health" element={<HealthPage />} />
-        <Route path="/audit" element={<AuditLogsPage />} />
-        <Route path="/scheduler" element={<SchedulerPage />} />
-        <Route path="/webhooks" element={<WebhooksPage />} />
-        <Route path="/rate-limit" element={<RateLimitPage />} />
-        <Route path="/exports" element={<ExportsPage />} />
+        {/* Onboarding — always accessible */}
+        <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/login" element={<LoginPage />} />
+
+        {/* Protected routes — require onboarding */}
+        <Route path="/" element={<RequireOnboarding><Dashboard /></RequireOnboarding>} />
+        <Route path="/analytics" element={<RequireOnboarding><AnalyticsFunnel /></RequireOnboarding>} />
+        <Route path="/loyalty" element={<RequireOnboarding><LoyaltyPage /></RequireOnboarding>} />
+        <Route path="/api-keys" element={<RequireOnboarding><ApiKeysPage /></RequireOnboarding>} />
+        <Route path="/templates" element={<RequireOnboarding><TemplatesPage /></RequireOnboarding>} />
+        <Route path="/a2a" element={<RequireOnboarding><A2AInboxPage /></RequireOnboarding>} />
+        <Route path="/billing" element={<RequireOnboarding><BillingPage /></RequireOnboarding>} />
+        <Route path="/health" element={<RequireOnboarding><HealthPage /></RequireOnboarding>} />
+        <Route path="/audit" element={<RequireOnboarding><AuditLogsPage /></RequireOnboarding>} />
+        <Route path="/scheduler" element={<RequireOnboarding><SchedulerPage /></RequireOnboarding>} />
+        <Route path="/webhooks" element={<RequireOnboarding><WebhooksPage /></RequireOnboarding>} />
+        <Route path="/rate-limit" element={<RequireOnboarding><RateLimitPage /></RequireOnboarding>} />
+        <Route path="/exports" element={<RequireOnboarding><ExportsPage /></RequireOnboarding>} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>

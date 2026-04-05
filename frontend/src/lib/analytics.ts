@@ -59,7 +59,10 @@ export type AnalyticsEvent =
   // Error tracking
   | 'error_encountered'
   // Time tracking
-  | 'time_on_page';
+  | 'time_on_page'
+  // Referral (AARRR)
+  | 'share_link_generated'
+  | 'share_link_copied';
 
 // ─── Event Properties ──────────────────────────────────────────────────────
 
@@ -536,6 +539,21 @@ export const AnalyticsEvents = {
       page_name: pageName,
       page_path: pagePath || window.location.pathname,
       referrer: document.referrer,
+    });
+  },
+
+  // Referral (AARRR)
+  shareLinkGenerated: (shopDomain: string, channel?: string) => {
+    trackEvent('share_link_generated', {
+      shop_domain: shopDomain,
+      feature_name: channel || 'mcp_endpoint',
+    });
+  },
+
+  shareLinkCopied: (shopDomain: string, linkType: string) => {
+    trackEvent('share_link_copied', {
+      shop_domain: shopDomain,
+      feature_name: linkType,
     });
   },
 };

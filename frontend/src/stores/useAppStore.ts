@@ -47,6 +47,12 @@ interface AppState {
   pollingEnabled: boolean;
   setPollingEnabled: (enabled: boolean) => void;
 
+  // Onboarding
+  onboardingCompleted: boolean;
+  onboardingStep: number;
+  setOnboardingCompleted: (completed: boolean) => void;
+  setOnboardingStep: (step: number) => void;
+
   // Toast notifications
   toasts: ToastMessage[];
   addToast: (toast: Omit<ToastMessage, "id">) => void;
@@ -105,6 +111,12 @@ export const useAppStore = create<AppState>((set) => ({
   // Polling control
   pollingEnabled: true,
   setPollingEnabled: (enabled) => set({ pollingEnabled: enabled }),
+
+  // Onboarding
+  onboardingCompleted: false,
+  onboardingStep: 0,
+  setOnboardingCompleted: (completed) => set({ onboardingCompleted: completed }),
+  setOnboardingStep: (step) => set({ onboardingStep: step }),
 
   // Toast notifications
   toasts: [],

@@ -47,6 +47,7 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:3000/health || exit 1
 
-# Server only - migrations are run via CI/CD before deployment
+# Default: run the API server
+# Override with CMD ["node", "dist/worker.js"] for the BullMQ worker
 # See scripts/migrate.sh and .github/workflows/ci.yml (migrate job)
 CMD ["node", "dist/server.js"]
