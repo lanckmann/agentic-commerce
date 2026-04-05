@@ -11,6 +11,7 @@ import { createRedisCatalogProvider } from "./services/redisCatalogProvider.js";
 import { initializeDefaultTasks } from "./services/scheduledTasksService.js";
 import { startSLOAlertLoop } from "./services/sloService.js";
 import { initializeRedisSearch } from "./services/redisSearchService.js";
+import { createDemoCatalogProvider, isDemoMode } from "./services/demoCatalogProvider.js";
 import { MCPCatalogServer } from "./mcp/mcpServer.js";
 import { CatalogDataProvider } from "./mcp/ucpMappers.js";
 
@@ -59,6 +60,12 @@ export async function seedMerchant(): Promise<void> {
 
 export function setupDataProvider(mcpServer: MCPCatalogServer): CatalogDataProvider {
   if (!mcpServer.getDataProvider()) {
+    if (isDemoMode()) {
+      const demoProvider = createDemoCatalogProvider();
+      mcpServer.setDataProvider(demoProvider);
+      logger.info("[Startup] DEMO_MODE=true — DemoCatalogProvider injected (10 mock products)");
+      return demoProvider;
+    }
     const redisCatalogProvider = createRedisCatalogProvider();
     mcpServer.setDataProvider(redisCatalogProvider);
     logger.info("[Startup] RedisCatalogProvider injected as default data provider");

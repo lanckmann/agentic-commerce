@@ -31,8 +31,9 @@
 agentic-commerce-engine/
 src/
   app.ts                    # Configuration Express (middlewares, CORS)
-  server.ts                 # Cycle de vie serveur (start/stop)
-  startup.ts                # Sequence d'initialisation
+  server.ts                 # Cycle de vie serveur HTTP (start/stop)
+  worker.ts                 # Point d'entree worker BullMQ (jobs background)
+  startup.ts                # Sequence d'initialisation (+ demo mode)
   index.ts                  # Point d'entree et exports
   semanticEngine.ts         # Moteur de normalisation semantique (Claude)
   shopifyApp.ts             # Configuration Shopify App (OAuth/Billing/GDPR)
@@ -73,6 +74,7 @@ src/
 
   mcp/                      # Serveur MCP (Model Context Protocol)
     mcpServer.ts            # Serveur MCP principal
+    mcpSchemaCompat.ts      # Couche compatibilite Zod v3/v4 (type assertions isolees)
     mcpToolHandlers.ts      # Dispatch des 12+ outils MCP
     mcpTransport.ts         # Transport SSE + auth + rate limiting
     a2aHandlers.ts          # Agent-to-Agent messaging
@@ -124,8 +126,10 @@ src/
 
   schemas/                  # Schemas Zod de validation
   services/                 # Services metier
-    recommendationEngine.ts # Hybrid scoring + cold start + explainability
+    recommendationEngine.ts   # Hybrid scoring + cold start + explainability
+    recommendationGuardRails.ts # Guard rails (price, diversity, stock, rate limit)
     recommendationAnalytics.ts # Feedback loop analytics
+    demoCatalogProvider.ts    # Mock data provider pour DEMO_MODE=true
     merchantRegistry.ts     # Registre multi-tenant + circuit breakers
     catalogAuditor.ts       # Audit semantique auto (Claude)
     redisCatalogProvider.ts # Fournisseur catalogue indexe Redis
@@ -155,9 +159,48 @@ grafana/                    # Dashboards Grafana importables
     security.json           # Rate limits, auth failures
   alerts/
     alerts.yml              # Regles d'alerting
-scripts/                    # Build & benchmark scripts
+scripts/                    # Build, backup, benchmark & rollback scripts
+  backup-db.sh              # Backup PostgreSQL → S3
+  restore-db.sh             # Restore from S3 backup
+  rollback-migration.sh     # Prisma migration rollback
+  compare-perf-baseline.sh  # Performance regression detection
 extensions/                 # Shopify Theme App Extension
 ```
+
+---
+
+## Process Architecture
+
+```
+                                    ┌─────────────────────────┐
+                                    │     Railway / Docker     │
+                                    └─────────────────────────┘
+                                              │
+                          ┌───────────────────┼───────────────────┐
+                          │                   │                   │
+                   ┌──────▼──────┐    ┌───────▼───────┐   ┌──────▼──────┐
+                   │  server.ts  │    │  worker.ts    │   │  worker.ts  │
+                   │  (x2 repl.) │    │  (webhooks)   │   │  (reindex)  │
+                   │ Port: 3000  │    │ Port: 3001    │   │ Port: 3002  │
+                   └──────┬──────┘    └───────┬───────┘   └──────┬──────┘
+                          │                   │                   │
+    HTTP + MCP + A2A      │     BullMQ Jobs   │                   │
+                          │                   │                   │
+                   ┌──────▼───────────────────▼───────────────────▼──────┐
+                   │                    Redis Stack                       │
+                   │  Cache (db:0) │ Sessions (db:1) │ Queues (db:3)     │
+                   └──────┬──────────────────────────────────────────────┘
+                          │
+                   ┌──────▼──────┐
+                   │ PostgreSQL  │
+                   │   (Prisma)  │
+                   └─────────────┘
+```
+
+- **server.ts** handles HTTP requests, MCP protocol, and A2A messaging (2 replicas)
+- **worker.ts** processes BullMQ background jobs (webhooks, analytics rollup, catalog reindex)
+- Workers have a dedicated health check on port 3001+ for orchestrator health probes
+- **DEMO_MODE=true** activates DemoCatalogProvider with 10 mock products (no Shopify needed)
 
 ---
 
