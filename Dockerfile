@@ -51,4 +51,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
 # Default: run the API server
 # Override with CMD ["node", "dist/worker.js"] for the BullMQ worker
 # See scripts/migrate.sh and .github/workflows/ci.yml (migrate job)
-CMD ["node", "dist/server.js"]
+CMD ["node", "--unhandled-rejections=throw", "--trace-warnings", "dist/server.js"]
