@@ -22,7 +22,7 @@ export function setupStaticRoutes(app: Express): void {
 
   const frontendDistPath = path.resolve(process.cwd(), "frontend", "dist");
   app.use(express.static(frontendDistPath));
-  app.get("*", (_req: Request, res: Response) => {
+  app.get("{*path}", (_req: Request, res: Response) => {
     const indexPath = path.join(frontendDistPath, "index.html");
     res.sendFile(indexPath, (err) => {
       if (err) {
