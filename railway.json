@@ -6,7 +6,7 @@
   },
   "deploy": {
     "numReplicas": 1,
-    "startCommand": "npx prisma migrate deploy || true; echo NODE_START; node dist/server.js 2>&1 || echo NODE_CRASHED_WITH_CODE_$?",
+    "startCommand": "node dist/server.js",
     "healthcheckPath": "/health",
     "healthcheckTimeout": 30,
     "sleepApplication": false,
