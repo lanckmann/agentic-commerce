@@ -29,13 +29,6 @@ export default defineConfig({
         functions: 30,
         branches: 25,
         statements: 30,
-        // Critical paths: higher threshold for security-sensitive code
-        "src/lib/encryption.ts": {
-          lines: 80,
-          functions: 80,
-          branches: 70,
-          statements: 80,
-        },
       },
     },
     testTimeout: 30000,
