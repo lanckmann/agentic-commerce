@@ -16,8 +16,7 @@
  */
 
 import { logger } from "../utils/logger.js";
-import type { UCPCatalogItem } from "../types/ucp.types.js";
-import type { ScoredProduct, RecommendationMetrics } from "./recommendationEngine.js";
+import type { ScoredProduct } from "./recommendationEngine.js";
 
 // ─── Configuration ──────────────────────────────────────────────────────────
 

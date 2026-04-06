@@ -91,6 +91,9 @@ describe("envValidator", () => {
       process.env.SHOPIFY_API_SECRET = "test_api_secret";
       process.env.PII_ENCRYPTION_KEY = "test_encryption_key_32_chars_ok!";
       process.env.AUDIT_HMAC_SECRET = "test_hmac_secret";
+      process.env.SESSION_SECRET = "test_session_secret";
+      process.env.DATABASE_URL = "postgresql://localhost:5432/test";
+      process.env.REDIS_URL = "redis://localhost:6379";
 
       const { validateEnv } = await import("../envValidator.js");
 
@@ -106,6 +109,9 @@ describe("envValidator", () => {
       process.env.SHOPIFY_API_SECRET = "test_api_secret";
       process.env.ENCRYPTION_SECRET = "fallback_encryption_secret"; // Using fallback
       process.env.AUDIT_HMAC_SECRET = "test_hmac_secret";
+      process.env.SESSION_SECRET = "test_session_secret";
+      process.env.DATABASE_URL = "postgresql://localhost:5432/test";
+      process.env.REDIS_URL = "redis://localhost:6379";
 
       const { validateEnv } = await import("../envValidator.js");
 
@@ -121,6 +127,9 @@ describe("envValidator", () => {
       process.env.SHOPIFY_API_SECRET = "test_api_secret";
       process.env.PII_ENCRYPTION_KEY = "test_encryption_key";
       process.env.MCP_API_KEY = "mcp_api_key_fallback"; // Using fallback
+      process.env.SESSION_SECRET = "test_session_secret";
+      process.env.DATABASE_URL = "postgresql://localhost:5432/test";
+      process.env.REDIS_URL = "redis://localhost:6379";
 
       const { validateEnv } = await import("../envValidator.js");
 
@@ -192,6 +201,9 @@ describe("envValidator", () => {
       process.env.SHOPIFY_API_SECRET = "test_api_secret";
       process.env.PII_ENCRYPTION_KEY = "test_encryption_key";
       process.env.AUDIT_HMAC_SECRET = "test_hmac_secret";
+      process.env.SESSION_SECRET = "test_session_secret";
+      process.env.DATABASE_URL = "postgresql://localhost:5432/test";
+      process.env.REDIS_URL = "redis://localhost:6379";
       delete process.env.TEST_PRIMARY;
       delete process.env.TEST_FALLBACK;
 
@@ -230,6 +242,9 @@ describe("envValidator", () => {
       process.env.SHOPIFY_API_SECRET = "test_api_secret";
       process.env.PII_ENCRYPTION_KEY = "test_encryption_key";
       process.env.AUDIT_HMAC_SECRET = "test_hmac_secret";
+      process.env.SESSION_SECRET = "test_session_secret";
+      process.env.DATABASE_URL = "postgresql://localhost:5432/test";
+      process.env.REDIS_URL = "redis://localhost:6379";
 
       const { isProduction } = await import("../envValidator.js");
       expect(isProduction()).toBe(true);
