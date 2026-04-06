@@ -9,9 +9,8 @@
 name: Deploy to Staging
 
 on:
-  # Disabled — Railway handles deploys automatically via GitHub integration
-  # push:
-  #   branches: [develop]
+  push:
+    branches: [develop]
   workflow_dispatch:
     inputs:
       skip_tests:
@@ -152,6 +151,7 @@ jobs:
     name: "Deploy to Staging"
     runs-on: ubuntu-latest
     needs: migrate
+    if: vars.STAGING_DEPLOY_ENABLED == 'true'
     environment:
       name: staging
       url: ${{ env.STAGING_URL }}
@@ -259,7 +259,7 @@ jobs:
     name: "Rollback on Failure"
     runs-on: ubuntu-latest
     needs: [deploy, smoke-test]
-    if: failure()
+    if: failure() && vars.STAGING_DEPLOY_ENABLED == 'true'
     timeout-minutes: 10
 
     steps:
