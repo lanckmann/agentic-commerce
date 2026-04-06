@@ -17,6 +17,7 @@ import {
 } from "./lib/gracefulShutdown.js";
 import { disconnectDatabase } from "./database/prismaClient.js";
 import { closeRedisConnection } from "./cache/redisClient.js";
+import { tokenRefreshService } from "./services/tokenRefreshService.js";
 
 // Import modular components
 import { createExpressApp } from "./app.js";
@@ -124,6 +125,9 @@ const shutdownManager = getShutdownManager({
 
 // Register HTTP server
 shutdownManager.registerHttpServer(httpServer);
+
+// Stop token refresh timers before closing connections
+tokenRefreshService.stopAll();
 
 // Register shutdown resources in order of priority
 shutdownManager.registerResources([

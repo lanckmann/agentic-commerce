@@ -7,6 +7,7 @@
 import { logger } from "./utils/logger.js";
 import { initServerAnalytics } from "./lib/analytics.js";
 import { seedMerchantFromEnv } from "./services/merchantRegistry.js";
+import { tokenRefreshService } from "./services/tokenRefreshService.js";
 import { createRedisCatalogProvider } from "./services/redisCatalogProvider.js";
 import { initializeDefaultTasks } from "./services/scheduledTasksService.js";
 import { startSLOAlertLoop } from "./services/sloService.js";
@@ -53,6 +54,31 @@ export async function seedMerchant(): Promise<void> {
     logger.info("[Startup] Merchant seeded from environment");
   } catch (err) {
     logger.error({ error: err }, "[Startup] Failed to seed merchant from env — continuing startup");
+  }
+}
+
+// ─── Token Refresh ───────────────────────────────────────────────────────
+
+export async function startTokenRefresh(): Promise<void> {
+  if (!tokenRefreshService.isConfigured()) {
+    logger.info("[Startup] Token refresh not configured (SHOPIFY_API_KEY/SECRET not set) — skipping");
+    return;
+  }
+
+  const storeDomain = process.env.SHOPIFY_STORE_DOMAIN;
+  if (!storeDomain) {
+    logger.info("[Startup] No SHOPIFY_STORE_DOMAIN — skipping token refresh");
+    return;
+  }
+
+  try {
+    await tokenRefreshService.startProactiveRefresh(storeDomain);
+    logger.info("[Startup] Token auto-refresh initialized");
+  } catch (err) {
+    logger.error(
+      { error: err },
+      "[Startup] Token refresh initialization failed — app will use current token"
+    );
   }
 }
 
@@ -126,6 +152,9 @@ export async function runStartupSequence(
 
   // 3. Seed merchant from environment
   await seedMerchant();
+
+  // 3.5. Start automatic token refresh (Shopify Dev Dashboard tokens expire in 24h)
+  await startTokenRefresh();
 
   // 4. Initialize RediSearch index
   await initializeRedisSearchIndex();

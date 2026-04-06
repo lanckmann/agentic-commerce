@@ -44,7 +44,8 @@ export type AuditAction =
   | "a2a.message_received"
   | "a2a.message_sent"
   | "credential.decrypt"
-  | "credential.migrate";
+  | "credential.migrate"
+  | "token.refresh";
 
 export type AuditSeverity = "info" | "warning" | "error" | "critical";
 

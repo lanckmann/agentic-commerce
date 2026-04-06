@@ -66,6 +66,17 @@ export class ShopifyHttpError extends ShopifyApiError {
 }
 
 /**
+ * Specific error for 401 Unauthorized — signals that the access token
+ * is expired or invalid and needs to be refreshed.
+ */
+export class ShopifyAuthError extends ShopifyHttpError {
+  constructor(message: string) {
+    super(401, message);
+    this.name = "ShopifyAuthError";
+  }
+}
+
+/**
  * Predicate for circuit breaker: only count 5xx and network errors as failures.
  */
 function shopifyShouldTrip(error: unknown): boolean {
@@ -194,6 +205,13 @@ export class ShopifyClient {
           },
           body: JSON.stringify({ query, variables }),
         });
+
+        if (response.status === 401 || response.status === 403) {
+          throw new ShopifyAuthError(
+            `Shopify Admin API authentication failed (HTTP ${response.status}). ` +
+            `Access token may be expired or revoked.`
+          );
+        }
 
         if (response.status === 429 || response.status === 503) {
           return this.handleRateLimitRetry<T>(query, variables, retryCount);

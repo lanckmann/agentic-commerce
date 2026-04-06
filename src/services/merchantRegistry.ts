@@ -41,6 +41,7 @@ export {
   getCircuitBreakerMetrics,
   getMerchantCircuitBreakerMetrics,
   getShopifyClientForMerchant,
+  executeWithTokenRefresh,
   evictClientFromPool,
   clearClientPool,
 } from "./merchant/clientPool.js";

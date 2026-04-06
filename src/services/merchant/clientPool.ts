@@ -180,4 +180,65 @@ export function clearClientPool(): void {
   circuitBreakerPool.clear();
 }
 
+/**
+ * Execute a Shopify API operation with automatic token refresh on 401.
+ * If the operation throws a ShopifyAuthError (401), the service refreshes
+ * the token, evicts the stale client, and retries once with a fresh client.
+ */
+export async function executeWithTokenRefresh<T>(
+  merchantDomain: string,
+  operation: (client: ShopifyClient) => Promise<T>
+): Promise<T> {
+  const client = await getShopifyClientForMerchant(merchantDomain);
+  if (!client) {
+    throw new Error(`No merchant registered for domain: ${merchantDomain}`);
+  }
+
+  try {
+    return await operation(client);
+  } catch (error) {
+    // Check for auth error (401) — trigger token refresh and retry
+    if (
+      error &&
+      typeof error === "object" &&
+      "name" in error &&
+      (error as { name: string }).name === "ShopifyAuthError"
+    ) {
+      logger.info(
+        { domain: merchantDomain },
+        "[ClientPool] 401 received — triggering token refresh and retry"
+      );
+
+      try {
+        // Lazy import to avoid circular dependency
+        const { tokenRefreshService } = await import("../tokenRefreshService.js");
+
+        if (!tokenRefreshService.isConfigured()) {
+          logger.error(
+            { domain: merchantDomain },
+            "[ClientPool] Token refresh not configured (missing SHOPIFY_API_KEY/SECRET)"
+          );
+          throw error; // Re-throw original 401
+        }
+
+        await tokenRefreshService.refreshNow(merchantDomain);
+
+        // Retry with fresh client
+        const freshClient = await getShopifyClientForMerchant(merchantDomain);
+        if (!freshClient) throw error;
+
+        return await operation(freshClient);
+      } catch (refreshError) {
+        logger.error(
+          { domain: merchantDomain, error: refreshError },
+          "[ClientPool] Token refresh failed — cannot recover from 401"
+        );
+        throw error; // Throw original auth error
+      }
+    }
+
+    throw error;
+  }
+}
+
 export { clientPool, circuitBreakerPool };
