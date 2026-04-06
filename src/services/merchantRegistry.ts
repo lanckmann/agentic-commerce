@@ -81,14 +81,6 @@ export async function seedMerchantFromEnv(): Promise<void> {
   }
 
   const domain = normalizeDomain(storeDomain);
-  const existing = await getMerchantRecord(domain);
-  if (existing) {
-    logger.info(
-      { domain },
-      "[MerchantRegistry] Merchant already registered — skipping env seed"
-    );
-    return;
-  }
 
   const record: MerchantRecord = {
     credentials: {
@@ -102,9 +94,14 @@ export async function seedMerchantFromEnv(): Promise<void> {
     registeredAt: new Date().toISOString(),
   };
 
-  await registerMerchant(record);
+  // Register in Redis if not already present
+  const existing = await getMerchantRecord(domain);
+  if (!existing) {
+    await registerMerchant(record);
+    logger.info({ domain }, "[MerchantRegistry] Merchant registered in Redis");
+  }
 
-  // Also persist to Postgres for health checks, audit logs, and analytics
+  // Always persist to Postgres for health checks, audit logs, and analytics
   try {
     await upsertMerchantInDb(record);
     logger.info({ domain }, "[MerchantRegistry] Merchant persisted to database");
