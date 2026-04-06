@@ -44,7 +44,7 @@ on:
 
 env:
   NODE_VERSION: '20'
-  STAGING_URL: ${{ secrets.STAGING_URL || 'https://agentic-commerce-staging.up.railway.app' }}
+  STAGING_URL: 'https://agentic-commerce-staging.up.railway.app'
   K6_THRESHOLD: ${{ github.event.inputs.regression_threshold || '10' }}
 
 jobs:
@@ -233,7 +233,9 @@ jobs:
 
     steps:
       - name: Send Slack notification
-        if: ${{ secrets.SLACK_WEBHOOK_URL }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        if: ${{ env.SLACK_WEBHOOK_URL != '' }}
         run: |
           curl -X POST -H 'Content-type: application/json' \
             --data '{
