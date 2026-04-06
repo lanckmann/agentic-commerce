@@ -9,3 +9,5 @@ edfe4809dadeacbccc7058dafb1cd8c800bf10d8:tests/unit/security.test.ts:generic-api
 44c58f5dcb9b83c8d4d6ac420194499797cbc2cd:tests/contract/mcp-tools.contract.test.ts:generic-api-key:422
 44c58f5dcb9b83c8d4d6ac420194499797cbc2cd:tests/unit/encryptedRedisStore.test.ts:generic-api-key:108
 44c58f5dcb9b83c8d4d6ac420194499797cbc2cd:tests/unit/security.test.ts:generic-api-key:308
+# CI workflow — test fallback values (not real secrets)
+a94334988e49bce470e8f5760ce7419585caf27f:.github/workflows/ci.yml:generic-api-key:550
