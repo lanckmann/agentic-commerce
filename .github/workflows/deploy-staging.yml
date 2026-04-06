@@ -9,8 +9,9 @@
 name: Deploy to Staging
 
 on:
-  push:
-    branches: [develop]
+  # Disabled — Railway handles deploys automatically via GitHub integration
+  # push:
+  #   branches: [develop]
   workflow_dispatch:
     inputs:
       skip_tests:
