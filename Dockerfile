@@ -7,6 +7,7 @@ WORKDIR /app
 RUN apk add --no-cache openssl
 
 COPY package*.json ./
+# Cache-bust: prisma migrations added 2026-04-06
 COPY prisma/ ./prisma/
 
 RUN npm ci || (rm -rf node_modules && npm install --no-audit)
