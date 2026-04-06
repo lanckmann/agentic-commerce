@@ -798,10 +798,8 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate
 
-      - name: Run migrations with advisory lock
-        run: |
-          chmod +x scripts/migrate.sh
-          ./scripts/migrate.sh
+      - name: Run database migrations
+        run: npx prisma migrate deploy
         env:
           DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
 
@@ -857,11 +855,9 @@ jobs:
         # In production, add actual backup command here:
         # pg_dump $DATABASE_URL > backup_$BACKUP_TIMESTAMP.sql
 
-      - name: Run migrations with advisory lock
+      - name: Run database migrations
         id: migrate
-        run: |
-          chmod +x scripts/migrate.sh
-          ./scripts/migrate.sh
+        run: npx prisma migrate deploy
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
 
