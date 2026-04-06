@@ -13,7 +13,8 @@
  */
 
 import { logger } from "../utils/logger.js";
-import type { CatalogDataProvider } from "../mcp/ucpMappers.js";
+import type { CatalogDataProvider, ProductWithPrice, ActivePromotion } from "../mcp/ucpMappers.js";
+import type { SemanticEngineOutput } from "../types/semantic.types.js";
 
 // ─── Demo Data ──────────────────────────────────────────────────────────────
 
@@ -229,11 +230,68 @@ export const DEMO_DASHBOARD_STATS = {
 
 // ─── Demo Catalog Provider ──────────────────────────────────────────────────
 
+function buildDemoSemanticOutput(product: typeof DEMO_PRODUCTS[number]): SemanticEngineOutput {
+  return {
+    originalDescription: product.description,
+    agenticDescription: {
+      facts: `${product.title}. ${product.description}`,
+      feel: `A quality ${product.productType.toLowerCase()} product from ${product.vendor}.`,
+      proof: `Available from ${product.vendor}, rated highly by customers.`,
+      fullDescription: `${product.title} - ${product.description}`,
+    },
+    productFacts: {
+      productType: product.productType,
+      dimensions: {
+        length: "MISSING_DATA",
+        width: "MISSING_DATA",
+        height: "MISSING_DATA",
+        unit: "MISSING_DATA",
+      },
+      weight: "MISSING_DATA",
+      materials: "MISSING_DATA",
+      quantitativeSpecs: {},
+    },
+    shippingPolicy: {
+      freeShippingThreshold: 50,
+      estimatedDeliveryDays: { min: 3, max: 7 },
+      shippingCost: 5.99,
+      internationalAvailable: true,
+      carriers: ["USPS", "UPS"],
+      restrictions: "MISSING_DATA",
+    },
+    returnPolicy: {
+      returnWindowDays: 30,
+      refundType: "full",
+      conditionsRequired: ["unused", "original packaging"],
+      returnShippingPaidBy: "customer",
+      restockingFeePercent: 0,
+      nonReturnableItems: "MISSING_DATA",
+      applicableCountryIso: "US",
+    },
+    warnings: [],
+    processingMetadata: {
+      model: "demo-mode",
+      inputTokens: 0,
+      outputTokens: 0,
+      processingTimeMs: 0,
+    },
+  };
+}
+
+function toDemoProductWithPrice(product: typeof DEMO_PRODUCTS[number]): ProductWithPrice {
+  return {
+    semanticOutput: buildDemoSemanticOutput(product),
+    rawPrice: `$${product.price.toFixed(2)}`,
+    productId: product.id,
+    barcode: null,
+  };
+}
+
 export function createDemoCatalogProvider(): CatalogDataProvider {
   logger.info("[DemoMode] Demo catalog provider initialized with 10 products");
 
   return {
-    searchProducts: async (query: string, limit = 10) => {
+    searchProducts: async (_merchantDomain: string, query: string, maxResults: number): Promise<ProductWithPrice[]> => {
       const q = query.toLowerCase();
       const results = DEMO_PRODUCTS.filter(
         (p) =>
@@ -242,54 +300,35 @@ export function createDemoCatalogProvider(): CatalogDataProvider {
           p.tags.some((t) => t.includes(q)) ||
           p.category.toLowerCase().includes(q) ||
           p.productType.toLowerCase().includes(q)
-      ).slice(0, limit);
+      ).slice(0, maxResults);
 
       // If no matches, return random selection
-      if (results.length === 0) {
-        return DEMO_PRODUCTS.slice(0, Math.min(limit, 5));
-      }
-      return results;
+      const matched = results.length === 0
+        ? DEMO_PRODUCTS.slice(0, Math.min(maxResults, 5))
+        : results;
+
+      return matched.map(toDemoProductWithPrice);
     },
 
-    getProduct: async (productId: string) => {
-      return DEMO_PRODUCTS.find((p) => p.id === productId) || null;
+    getProductUrl: (_merchantDomain: string, productId: string): string => {
+      const product = DEMO_PRODUCTS.find((p) => p.id === productId);
+      const slug = product
+        ? product.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-+$/, "")
+        : productId;
+      return `https://demo.agentic-commerce.com/products/${slug}`;
     },
 
-    getProducts: async (limit = 10, cursor?: string) => {
-      const startIdx = cursor ? parseInt(cursor, 10) : 0;
-      return {
-        products: DEMO_PRODUCTS.slice(startIdx, startIdx + limit),
-        nextCursor: startIdx + limit < DEMO_PRODUCTS.length ? String(startIdx + limit) : undefined,
-        totalCount: DEMO_PRODUCTS.length,
-      };
-    },
-
-    getCollections: async () => {
-      return DEMO_COLLECTIONS;
-    },
-
-    getPromotions: async () => {
+    getActivePromotions: async (_merchantDomain: string): Promise<ActivePromotion[]> => {
       return [
         {
-          id: "promo-spring",
-          title: "Spring Sale - 20% Off",
-          description: "20% off all sustainable products",
-          discountPercent: 20,
-          applicableCollections: ["Sustainable"],
-          startsAt: "2026-03-01T00:00:00Z",
-          endsAt: "2026-04-30T23:59:59Z",
-          active: true,
+          code: "SPRING20",
+          description: "Spring Sale - 20% off all sustainable products",
+          value: "20%",
         },
         {
-          id: "promo-new-customer",
-          title: "Welcome Offer - Free Shipping",
+          code: "WELCOMESHIP",
           description: "Free shipping on your first AI-assisted order",
-          discountPercent: 0,
-          freeShipping: true,
-          applicableCollections: ["Best Sellers", "New Arrivals", "Sustainable"],
-          startsAt: "2026-01-01T00:00:00Z",
-          endsAt: "2026-12-31T23:59:59Z",
-          active: true,
+          value: "Free Shipping",
         },
       ];
     },

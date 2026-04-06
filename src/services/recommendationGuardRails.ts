@@ -131,17 +131,17 @@ export class RecommendationGuardRails {
     // 2. Filter out-of-stock items
     if (this.config.filterOutOfStock) {
       const outOfStock = filtered.filter(
-        (p) => p.item.availability === "out_of_stock" || p.item.availability === "discontinued"
+        (p) => p.item.availability === "OutOfStock" || p.item.availability === "BackOrder"
       );
       if (outOfStock.length > 0) {
         violations.push({
           type: "out_of_stock",
           severity: "warning",
           message: `Removed ${outOfStock.length} out-of-stock product(s)`,
-          affectedProducts: outOfStock.map((p) => p.item.id),
+          affectedProducts: outOfStock.map((p) => p.item.item_id),
         });
         filtered = filtered.filter(
-          (p) => p.item.availability !== "out_of_stock" && p.item.availability !== "discontinued"
+          (p) => p.item.availability !== "OutOfStock" && p.item.availability !== "BackOrder"
         );
       }
     }
@@ -149,19 +149,19 @@ export class RecommendationGuardRails {
     // 3. Filter hidden/draft products
     if (this.config.filterHiddenProducts) {
       const hidden = filtered.filter(
-        (p) => (p.item as Record<string, unknown>).status === "draft" ||
-               (p.item as Record<string, unknown>).status === "archived"
+        (p) => (p.item as unknown as Record<string, unknown>).status === "draft" ||
+               (p.item as unknown as Record<string, unknown>).status === "archived"
       );
       if (hidden.length > 0) {
         violations.push({
           type: "hidden_product",
           severity: "warning",
           message: `Removed ${hidden.length} hidden/draft product(s)`,
-          affectedProducts: hidden.map((p) => p.item.id),
+          affectedProducts: hidden.map((p) => p.item.item_id),
         });
         filtered = filtered.filter(
-          (p) => (p.item as Record<string, unknown>).status !== "draft" &&
-                 (p.item as Record<string, unknown>).status !== "archived"
+          (p) => (p.item as unknown as Record<string, unknown>).status !== "draft" &&
+                 (p.item as unknown as Record<string, unknown>).status !== "archived"
         );
       }
     }
@@ -170,18 +170,18 @@ export class RecommendationGuardRails {
     if (context.queryPriceHint && context.queryPriceHint > 0) {
       const maxPrice = context.queryPriceHint * this.config.maxPriceDeviationFactor;
       const overpriced = filtered.filter(
-        (p) => p.item.price !== undefined && p.item.price > maxPrice
+        (p) => p.item.price.value > maxPrice
       );
       if (overpriced.length > 0) {
         violations.push({
           type: "price_manipulation",
           severity: "warning",
           message: `${overpriced.length} product(s) exceed ${this.config.maxPriceDeviationFactor}x the query price hint ($${context.queryPriceHint})`,
-          affectedProducts: overpriced.map((p) => p.item.id),
+          affectedProducts: overpriced.map((p) => p.item.item_id),
         });
         // Demote overpriced items to end of results rather than removing
-        const normal = filtered.filter((p) => !p.item.price || p.item.price <= maxPrice);
-        const demoted = filtered.filter((p) => p.item.price !== undefined && p.item.price > maxPrice);
+        const normal = filtered.filter((p) => p.item.price.value <= maxPrice);
+        const demoted = filtered.filter((p) => p.item.price.value > maxPrice);
         filtered = [...normal, ...demoted];
       }
     }
@@ -273,7 +273,7 @@ export class RecommendationGuardRails {
   private getCategoryDistribution(products: ScoredProduct[]): Record<string, number> {
     const dist: Record<string, number> = {};
     for (const p of products) {
-      const category = (p.item as Record<string, unknown>).category as string || "uncategorized";
+      const category = p.item.category || "uncategorized";
       dist[category] = (dist[category] || 0) + 1;
     }
     return dist;
@@ -286,12 +286,12 @@ export class RecommendationGuardRails {
     const rest = products.slice(this.config.diversityCheckTopN);
 
     const topCategories = new Set(
-      topN.map((p) => (p.item as Record<string, unknown>).category as string || "uncategorized")
+      topN.map((p) => p.item.category || "uncategorized")
     );
 
     // Find items from categories not in top N
     const diverseItems = rest.filter(
-      (p) => !topCategories.has((p.item as Record<string, unknown>).category as string || "uncategorized")
+      (p) => !topCategories.has(p.item.category || "uncategorized")
     );
 
     if (diverseItems.length === 0) return products;
@@ -311,8 +311,8 @@ export class RecommendationGuardRails {
 
   private computeMetrics(products: ScoredProduct[]): GuardRailResult["metrics"] {
     const prices = products
-      .map((p) => p.item.price)
-      .filter((p): p is number => p !== undefined && p > 0)
+      .map((p) => p.item.price.value)
+      .filter((v): v is number => v !== undefined && v > 0)
       .sort((a, b) => a - b);
 
     const scores = products.map((p) => p.hybridScore);

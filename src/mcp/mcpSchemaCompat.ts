@@ -28,6 +28,7 @@ import {
   ListResourcesRequestSchema,
   ReadResourceRequestSchema,
   type CallToolRequest,
+  type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 
 // ─── Schema Casting ─────────────────────────────────────────────────────────
@@ -65,7 +66,7 @@ export const ReadResourceSchema = asCompatSchema(ReadResourceRequestSchema, "Rea
  */
 export function onListTools(
   server: Server,
-  handler: () => Promise<{ tools: Array<Record<string, unknown>> }>
+  handler: () => Promise<{ tools: Tool[] }>
 ): void {
   server.setRequestHandler(ListToolsSchema, handler);
 }

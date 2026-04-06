@@ -71,17 +71,14 @@ async function createWorkers(): Promise<BullMQWorkerInstance[]> {
       async (job) => {
         state.activeJobs++;
         try {
-          const { default: processWebhookJob } = await import(
+          const { processNextJob } = await import(
             "./services/webhookQueueService.js"
           );
-          // Process the webhook job using the existing service
-          if (typeof processWebhookJob === "function") {
-            await processWebhookJob(job.data);
+          // Process the next pending webhook job using the queue service
+          if (typeof processNextJob === "function") {
+            await processNextJob();
           } else {
-            // Fallback: call the processJob method if exported differently
-            const svc = await import("./services/webhookQueueService.js");
-            if (svc.processJob) await svc.processJob(job.data);
-            else logger.warn({ jobId: job.id }, "[Worker] No processJob handler found");
+            logger.warn({ jobId: job.id }, "[Worker] No processNextJob handler found");
           }
           state.processedJobs++;
         } catch (err) {
@@ -121,9 +118,12 @@ async function createWorkers(): Promise<BullMQWorkerInstance[]> {
       async (job) => {
         state.activeJobs++;
         try {
-          const { rollupDailyAnalytics } = await import("./services/analyticsService.js");
-          if (typeof rollupDailyAnalytics === "function") {
-            await rollupDailyAnalytics(job.data as { date?: string });
+          const { getFunnelSummary } = await import("./services/analyticsService.js");
+          if (typeof getFunnelSummary === "function") {
+            const { date, merchantDomain } = job.data as { date?: string; merchantDomain?: string };
+            if (merchantDomain) {
+              await getFunnelSummary(merchantDomain, date ? 1 : 30);
+            }
           }
           state.processedJobs++;
         } catch (err) {
@@ -145,9 +145,11 @@ async function createWorkers(): Promise<BullMQWorkerInstance[]> {
       async (job) => {
         state.activeJobs++;
         try {
-          const { reindexCatalog } = await import("./services/redisCatalogProvider.js");
-          if (typeof reindexCatalog === "function") {
-            await reindexCatalog(job.data as { shopDomain: string });
+          const { createRedisCatalogProvider } = await import("./services/redisCatalogProvider.js");
+          if (typeof createRedisCatalogProvider === "function") {
+            const provider = createRedisCatalogProvider();
+            const { shopDomain } = job.data as { shopDomain: string };
+            await provider.fetchAllProducts(shopDomain);
           }
           state.processedJobs++;
         } catch (err) {

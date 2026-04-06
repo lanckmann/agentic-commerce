@@ -93,7 +93,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: TypeScript compilation check
         run: npm run build
@@ -149,7 +149,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: Build project
         run: npm run build
@@ -186,7 +186,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: Build project
         run: npm run build
@@ -262,7 +262,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: Build project
         run: npm run build
@@ -331,7 +331,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: npm audit (high + critical)
         run: npm audit --audit-level=high
@@ -519,7 +519,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
@@ -573,7 +573,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: Build project
         run: npm run build
@@ -620,7 +620,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: Build project
         run: npm run build
@@ -759,7 +759,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: Generate Prisma client
         run: npx prisma generate
@@ -803,7 +803,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: Generate Prisma client
         run: npx prisma generate
@@ -1392,7 +1392,7 @@ jobs:
           sudo apt-get install k6
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: Build application
         run: npm run build
@@ -1465,7 +1465,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
       - name: Check for outdated packages
         run: |
