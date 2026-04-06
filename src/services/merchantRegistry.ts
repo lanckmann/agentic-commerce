@@ -12,6 +12,7 @@ import {
   getMerchantRecord as getMerchantRecordBase,
 } from "./merchant/credentialManager.js";
 import { MerchantRecord, normalizeDomain } from "./merchant/types.js";
+import { upsertMerchant as upsertMerchantInDb } from "../database/repositories/merchantRepository.js";
 
 // Re-export all types and functions from the modular structure
 export {
@@ -102,6 +103,15 @@ export async function seedMerchantFromEnv(): Promise<void> {
   };
 
   await registerMerchant(record);
+
+  // Also persist to Postgres for health checks, audit logs, and analytics
+  try {
+    await upsertMerchantInDb(record);
+    logger.info({ domain }, "[MerchantRegistry] Merchant persisted to database");
+  } catch (err) {
+    logger.warn({ domain, error: err }, "[MerchantRegistry] Failed to persist merchant to database — Redis-only mode");
+  }
+
   logger.info(
     { domain },
     "[MerchantRegistry] Seeded merchant from environment variables"
