@@ -299,7 +299,7 @@ export class TokenRefreshService {
       if (this.stopped) return;
       try {
         await this.refreshNow(domain);
-      } catch (err) {
+      } catch (_err) {
         // Error already logged and retry scheduled inside _executeRefresh
       }
     }, delayMs);
