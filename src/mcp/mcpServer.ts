@@ -40,6 +40,18 @@ import {
   handleListActivePromotions,
   handleReindexCatalog,
   handleGetSearchStats,
+  getSearchByIntentTool,
+  handleSearchByIntent,
+  getGetProductFactsTool,
+  handleGetProductFacts,
+  getGetOrderStatusTool,
+  handleGetOrderStatus,
+  getWriteMetafieldsTool,
+  handleWriteMetafields,
+  getGetShippingPolicyTool,
+  handleGetShippingPolicy,
+  getGetReturnPolicyTool,
+  handleGetReturnPolicy,
 } from "./mcpToolHandlers.js";
 
 // ─── UCP Capabilities Manifest ────────────────────────────────────────────
@@ -145,6 +157,12 @@ export class MCPCatalogServer {
         getListActivePromotionsTool(),
         getReindexCatalogTool(),
         getSearchStatsTool(),
+        getSearchByIntentTool(),
+        getGetProductFactsTool(),
+        getGetOrderStatusTool(),
+        getWriteMetafieldsTool(),
+        getGetShippingPolicyTool(),
+        getGetReturnPolicyTool(),
       ],
     }));
 
@@ -186,6 +204,42 @@ export class MCPCatalogServer {
         if (toolName === "get_search_stats") {
           return withSpan(`mcp.tool.${toolName}`, () =>
             handleGetSearchStats(request.params.arguments as { merchant_domain?: string }, this.config),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "search_by_intent") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleSearchByIntent(request.params.arguments, this.config, this.dataProvider),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "get_product_facts") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleGetProductFacts(request.params.arguments, this.config, this.dataProvider),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "get_order_status") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleGetOrderStatus(request.params.arguments, this.config, this.dataProvider),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "write_metafields") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleWriteMetafields(request.params.arguments, this.config, this.dataProvider),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "get_shipping_policy") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleGetShippingPolicy(request.params.arguments, this.config, this.dataProvider),
+            { 'mcp.tool': toolName });
+        }
+
+        if (toolName === "get_return_policy") {
+          return withSpan(`mcp.tool.${toolName}`, () =>
+            handleGetReturnPolicy(request.params.arguments, this.config, this.dataProvider),
             { 'mcp.tool': toolName });
         }
 
