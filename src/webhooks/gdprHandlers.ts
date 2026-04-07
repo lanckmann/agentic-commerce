@@ -17,6 +17,7 @@ import { getRedisClient } from "../cache/redisClient.js";
 import { logger } from "../utils/logger.js";
 import { writeAuditLog } from "../services/auditLogService.js";
 import { ServerAnalyticsEvents } from "../lib/analytics.js";
+import { deleteMerchant } from "../database/repositories/merchantRepository.js";
 
 // ── Types ────────────────────────────────────────────────────────
 
@@ -338,7 +339,7 @@ async function handleShopRedact(payload: GDPRShopRedactPayload): Promise<void> {
   // Track app uninstall for AARRR churn metrics
   ServerAnalyticsEvents.appUninstalled(shop_domain);
 
-  // Delete ALL data for this shop domain across all Redis stores
+  // 1. Delete ALL data for this shop domain across all Redis stores
   const prefixes = [
     "agentic:loyalty:",
     "agentic:analytics:",
@@ -356,6 +357,9 @@ async function handleShopRedact(payload: GDPRShopRedactPayload): Promise<void> {
     "agentic:health:",
     "agentic:template:",
     "agentic:scheduler:",
+    // Additional keys not covered by the original 16 prefixes
+    "agentic:merchant:",
+    "agentic:uninstalled:",
   ];
 
   let totalDeleted = 0;
@@ -365,8 +369,45 @@ async function handleShopRedact(payload: GDPRShopRedactPayload): Promise<void> {
     totalDeleted += count;
   }
 
+  // 2. Clean up session keys and plan cache (different key patterns)
+  try {
+    const client = getRedisClient();
+
+    // Delete Shopify session index and individual sessions
+    const sessionIndexKey = `shopify:shop-sessions:${shop_domain}`;
+    const sessionIdsRaw = await client.get(sessionIndexKey);
+    if (sessionIdsRaw) {
+      try {
+        const sessionIds: string[] = JSON.parse(sessionIdsRaw);
+        for (const sid of sessionIds) {
+          await client.del(`shopify:session:${sid}`);
+          totalDeleted++;
+        }
+      } catch { /* best effort */ }
+      await client.del(sessionIndexKey);
+      totalDeleted++;
+    }
+
+    // Delete merchant plan cache
+    const planCacheKey = `merchant:plan:${shop_domain}`;
+    const planDeleted = await client.del(planCacheKey);
+    totalDeleted += planDeleted;
+  } catch (error) {
+    logger.warn({ error, shop: shop_domain }, "[GDPR] Failed to clean session/plan cache keys");
+  }
+
+  // 3. Delete Postgres merchant data (cascades to audit logs, billing records, etc.)
+  try {
+    const deleted = await deleteMerchant(shop_domain);
+    if (deleted) {
+      logger.info({ shopDomain: shop_domain }, "[GDPR] Postgres merchant data deleted (cascade)");
+    }
+  } catch (error) {
+    logger.warn({ error, shop: shop_domain }, "[GDPR] Failed to delete Postgres merchant data (may not exist)");
+  }
+
   logger.info(
-    { shopDomain: shop_domain, totalDeleted },
+    { shopDomain: shop_domain, totalRedisDeleted: totalDeleted },
     "[GDPR] Shop data deletion completed"
   );
 }

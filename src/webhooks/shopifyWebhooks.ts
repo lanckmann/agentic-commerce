@@ -3,6 +3,8 @@ import expressLib from "express";
 import crypto from "crypto";
 import { logger } from "../utils/logger.js";
 import { ServerAnalyticsEvents } from "../lib/analytics.js";
+import { getRedisClient } from "../cache/redisClient.js";
+import { setCachedMerchantPlan } from "./billingWebhook.js";
 
 export interface WebhookPayload {
   topic: string;
@@ -108,6 +110,63 @@ function createHmacVerificationMiddleware(webhookSecret: string) {
   };
 }
 
+/**
+ * Handle APP_UNINSTALLED webhook.
+ * Performs immediate session invalidation and marks merchant as uninstalled.
+ * Data deletion is deferred to the GDPR shop/redact webhook (48h later).
+ */
+async function handleAppUninstalled(shopDomain: string): Promise<void> {
+  logger.info({ shop: shopDomain }, "[Webhook] APP_UNINSTALLED — processing immediate cleanup");
+
+  try {
+    const redis = getRedisClient();
+
+    // 1. Invalidate all OAuth sessions for this shop immediately
+    const sessionIndexKey = `shopify:shop-sessions:${shopDomain}`;
+    const sessionIdsRaw = await redis.get(sessionIndexKey);
+    if (sessionIdsRaw) {
+      try {
+        const sessionIds: string[] = JSON.parse(sessionIdsRaw);
+        for (const sid of sessionIds) {
+          await redis.del(`shopify:session:${sid}`);
+        }
+        await redis.del(sessionIndexKey);
+        logger.info(
+          { shop: shopDomain, sessionsInvalidated: sessionIds.length },
+          "[Webhook] Sessions invalidated on uninstall"
+        );
+      } catch {
+        // Best-effort session cleanup
+        await redis.del(sessionIndexKey);
+      }
+    }
+
+    // 2. Set plan cache to free with status CANCELLED
+    await setCachedMerchantPlan(shopDomain, {
+      planSlug: "free",
+      planName: "Agentic Commerce Free",
+      status: "CANCELLED",
+      updatedAt: new Date().toISOString(),
+      shopifySubscriptionId: "",
+    });
+
+    // 3. Set an uninstall marker (used by reinstallation detection)
+    await redis.set(
+      `agentic:uninstalled:${shopDomain}`,
+      JSON.stringify({ uninstalledAt: new Date().toISOString() }),
+      "EX",
+      86400 * 60 // 60-day TTL — enough time for GDPR + potential reinstall
+    );
+
+    // 4. Track analytics
+    ServerAnalyticsEvents.appUninstalled(shopDomain);
+
+    logger.info({ shop: shopDomain }, "[Webhook] APP_UNINSTALLED — immediate cleanup complete. Data deletion deferred to GDPR shop/redact.");
+  } catch (error) {
+    logger.error({ error, shop: shopDomain }, "[Webhook] APP_UNINSTALLED — cleanup failed");
+  }
+}
+
 async function processWebhookAsync(
   topic: string,
   payload: ShopifyWebhookPayload,
@@ -119,12 +178,19 @@ async function processWebhookAsync(
   // Track webhook received
   ServerAnalyticsEvents.webhookReceived(payload.shop, topic);
 
-  if (!cacheInvalidator) {
-    logger.warn("[Webhook] No cache invalidator configured, skipping cache update");
-    return;
-  }
-
   try {
+    // APP_UNINSTALLED is handled before cache invalidator check
+    // because it must always run, even without a cache invalidator.
+    if (topic === "app/uninstalled") {
+      await handleAppUninstalled(payload.shop);
+      return;
+    }
+
+    if (!cacheInvalidator) {
+      logger.warn("[Webhook] No cache invalidator configured, skipping cache update");
+      return;
+    }
+
     switch (topic) {
       case "inventory_levels/update": {
         const inventoryPayload = payload as InventoryUpdatePayload;

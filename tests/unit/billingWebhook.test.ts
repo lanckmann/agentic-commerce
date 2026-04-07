@@ -71,6 +71,42 @@ describe('BillingWebhook', () => {
       expect(plan).toBe('free');
     });
 
+    it('should return "free" when cached plan status is FROZEN', async () => {
+      mockRedisGet.mockResolvedValueOnce({
+        planSlug: 'growth',
+        planName: 'Agentic Commerce Growth',
+        status: 'FROZEN',
+        updatedAt: new Date().toISOString(),
+        shopifySubscriptionId: 'gid://shopify/AppSubscription/123',
+      });
+      const plan = await getCachedMerchantPlan('test-store.myshopify.com');
+      expect(plan).toBe('free');
+    });
+
+    it('should return "free" when cached plan status is DECLINED', async () => {
+      mockRedisGet.mockResolvedValueOnce({
+        planSlug: 'starter',
+        planName: 'Agentic Commerce Starter',
+        status: 'DECLINED',
+        updatedAt: new Date().toISOString(),
+        shopifySubscriptionId: 'gid://shopify/AppSubscription/123',
+      });
+      const plan = await getCachedMerchantPlan('test-store.myshopify.com');
+      expect(plan).toBe('free');
+    });
+
+    it('should return "free" when cached plan status is EXPIRED', async () => {
+      mockRedisGet.mockResolvedValueOnce({
+        planSlug: 'enterprise',
+        planName: 'Agentic Commerce Enterprise',
+        status: 'EXPIRED',
+        updatedAt: new Date().toISOString(),
+        shopifySubscriptionId: 'gid://shopify/AppSubscription/123',
+      });
+      const plan = await getCachedMerchantPlan('test-store.myshopify.com');
+      expect(plan).toBe('free');
+    });
+
     it('should return "free" on Redis error', async () => {
       mockRedisGet.mockRejectedValueOnce(new Error('Redis connection failed'));
       const plan = await getCachedMerchantPlan('test-store.myshopify.com');

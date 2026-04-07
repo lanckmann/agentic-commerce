@@ -13,6 +13,8 @@ import { createSemanticEngine } from "../semanticEngine.js";
 import { triggerCatalogAuditAsync } from "../services/catalogAuditor.js";
 import { sendWelcomeEmail } from "../services/emailService.js";
 import { sanitizeErrorDetails } from "../mcp/ucpMappers.js";
+import { getRedisClient } from "../cache/redisClient.js";
+import { ServerAnalyticsEvents } from "../lib/analytics.js";
 
 export function setupShopifyAppRoutes(app: Express): ReturnType<typeof createShopifyApp> | null {
   let shopifyApp: ReturnType<typeof createShopifyApp> | null = null;
@@ -28,6 +30,26 @@ export function setupShopifyAppRoutes(app: Express): ReturnType<typeof createSho
         if (!session) {
           res.status(401).json({ error: "Authentication failed" });
           return;
+        }
+
+        // Detect reinstallation: check for uninstall marker
+        try {
+          const redis = getRedisClient();
+          const uninstallMarker = await redis.get(`agentic:uninstalled:${session.shop}`);
+          if (uninstallMarker) {
+            logger.info({ shop: session.shop }, "[ShopifyApp] Reinstallation detected — cleaning residual data");
+
+            // Remove the uninstall marker
+            await redis.del(`agentic:uninstalled:${session.shop}`);
+
+            // Clean any residual plan cache to ensure fresh start at free
+            await redis.del(`merchant:plan:${session.shop}`);
+
+            // Track reinstallation
+            ServerAnalyticsEvents.appInstalled(session.shop, "reinstall");
+          }
+        } catch (reinstallErr) {
+          logger.warn({ error: reinstallErr, shop: session.shop }, "[ShopifyApp] Reinstallation check failed (non-blocking)");
         }
 
         const billingResult = await ensureBilling(shopifyApp!, session);

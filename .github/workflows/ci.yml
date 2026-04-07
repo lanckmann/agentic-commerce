@@ -125,6 +125,54 @@ jobs:
           echo "✅ API version check complete."
 
   # ───────────────────────────────────────────────────────────────────────
+  # STAGE 1.5 — Frontend Type Check & Build
+  # ───────────────────────────────────────────────────────────────────────
+  frontend-build:
+    name: "1.5 · Frontend Build"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
+
+      - name: TypeScript check
+        working-directory: frontend
+        run: npx tsc --noEmit
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Check bundle size
+        working-directory: frontend
+        run: |
+          if [ -d "dist" ]; then
+            DIST_SIZE=$(du -sb dist | cut -f1)
+            DIST_SIZE_KB=$((DIST_SIZE / 1024))
+            echo "Frontend bundle: ${DIST_SIZE_KB} KB"
+            # 2MB limit for gzipped SPA
+            if [ "$DIST_SIZE" -gt 2097152 ]; then
+              echo "::warning::Frontend bundle exceeds 2MB"
+            fi
+            echo "## Frontend Build" >> $GITHUB_STEP_SUMMARY
+            echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+            echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+            echo "| Bundle size | ${DIST_SIZE_KB} KB |" >> $GITHUB_STEP_SUMMARY
+          fi
+
+  # ───────────────────────────────────────────────────────────────────────
   # STAGE 2 — Unit & Integration Tests
   # ───────────────────────────────────────────────────────────────────────
   unit-tests:

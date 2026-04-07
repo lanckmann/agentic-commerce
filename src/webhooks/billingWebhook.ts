@@ -160,8 +160,8 @@ async function processSubscriptionUpdate(
     }
   }
 
-  // If the subscription was cancelled/declined/expired, set plan to free
-  if (["CANCELLED", "DECLINED", "EXPIRED"].includes(sub.status)) {
+  // If the subscription was cancelled/declined/expired/frozen, set plan to free
+  if (["CANCELLED", "DECLINED", "EXPIRED", "FROZEN"].includes(sub.status)) {
     const freePlan: MerchantPlanCache = {
       planSlug: "free",
       planName: "Agentic Commerce Free",
