@@ -153,7 +153,7 @@ export class MCPCatalogServer {
 
     // 2. Setup MCP transport routes (SSE and message endpoints)
     const transportManager = createTransportManager();
-    transportManager.setupSSERoute(app, (sessionId) => this.createSessionServer());
+    transportManager.setupSSERoute(app, (_sessionId) => this.createSessionServer());
     transportManager.setupMessageRoute(app);
 
     // 3. Setup all application routes (health, feeds, webhooks, admin, etc.)
