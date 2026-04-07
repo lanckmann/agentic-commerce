@@ -44,7 +44,6 @@ import {
   CUSTOMER_QUERY,
   RECENT_ORDERS_QUERY,
   ACTIVE_SUBSCRIPTION_QUERY,
-  getMetafieldIdentifiers,
 } from "./queries.js";
 import {
   CART_CREATE_MUTATION,
@@ -300,21 +299,42 @@ export class ShopifyClient {
   }
 
   private parseMetafields(
-    rawMetafields: Array<Metafield | null> | null | undefined
+    rawMetafields: unknown
   ): Metafield[] {
-    if (!rawMetafields || !Array.isArray(rawMetafields)) {
+    if (!rawMetafields || typeof rawMetafields !== "object") {
       return [];
     }
 
-    return rawMetafields.filter(
-      (mf): mf is Metafield =>
-        mf !== null &&
-        typeof mf === "object" &&
-        typeof mf.id === "string" &&
-        typeof mf.namespace === "string" &&
-        typeof mf.key === "string" &&
-        mf.value !== undefined
-    );
+    // Handle connection format: { edges: [{ node: Metafield }] }
+    const conn = rawMetafields as { edges?: Array<{ node: Metafield }> };
+    if (conn.edges && Array.isArray(conn.edges)) {
+      return conn.edges
+        .map((edge) => edge.node)
+        .filter(
+          (mf): mf is Metafield =>
+            mf !== null &&
+            typeof mf === "object" &&
+            typeof mf.id === "string" &&
+            typeof mf.namespace === "string" &&
+            typeof mf.key === "string" &&
+            mf.value !== undefined
+        );
+    }
+
+    // Legacy flat array format
+    if (Array.isArray(rawMetafields)) {
+      return (rawMetafields as Array<Metafield | null>).filter(
+        (mf): mf is Metafield =>
+          mf !== null &&
+          typeof mf === "object" &&
+          typeof mf.id === "string" &&
+          typeof mf.namespace === "string" &&
+          typeof mf.key === "string" &&
+          mf.value !== undefined
+      );
+    }
+
+    return [];
   }
 
   private parseVariant(rawVariant: RawVariantNode): ProductVariant {
@@ -337,8 +357,6 @@ export class ShopifyClient {
     let cursor: string | null = initialCursor;
     let hasMore = true;
 
-    const metafieldIdentifiers = getMetafieldIdentifiers();
-
     while (hasMore && allVariants.length < 2048) {
       const response: GraphQLResponse<ProductVariantsQueryResponse> =
         await this.executeGraphQL<ProductVariantsQueryResponse>(
@@ -347,7 +365,6 @@ export class ShopifyClient {
             productId,
             first: VARIANTS_PER_PAGE,
             after: cursor,
-            metafieldIdentifiers,
           }
         );
 
@@ -371,14 +388,11 @@ export class ShopifyClient {
     let hasMore = true;
     const maxProducts = options?.maxProducts ?? Infinity;
 
-    const metafieldIdentifiers = getMetafieldIdentifiers();
-
     while (hasMore && allProducts.length < maxProducts) {
       const response: GraphQLResponse<ProductsQueryResponse> =
         await this.executeGraphQL<ProductsQueryResponse>(PRODUCTS_QUERY, {
           first: Math.min(PRODUCTS_PER_PAGE, maxProducts - allProducts.length),
           after: cursor,
-          metafieldIdentifiers,
         });
 
       if (response.errors?.length && !response.data) {
@@ -435,12 +449,9 @@ export class ShopifyClient {
   }
 
   async fetchSingleProduct(productId: string): Promise<Product | null> {
-    const metafieldIdentifiers = getMetafieldIdentifiers();
-
     const response: GraphQLResponse<SingleProductQueryResponse> =
       await this.executeGraphQL<SingleProductQueryResponse>(SINGLE_PRODUCT_QUERY, {
         id: productId,
-        metafieldIdentifiers,
       });
 
     const node = response.data?.product;

@@ -4,7 +4,7 @@
  */
 
 export const PRODUCTS_QUERY = `
-  query GetProducts($first: Int!, $after: String, $metafieldIdentifiers: [HasMetafieldsIdentifier!]!) {
+  query GetProducts($first: Int!, $after: String) {
     products(first: $first, after: $after) {
       pageInfo {
         hasNextPage
@@ -20,12 +20,16 @@ export const PRODUCTS_QUERY = `
           productType
           vendor
           tags
-          metafields(identifiers: $metafieldIdentifiers) {
-            id
-            namespace
-            key
-            value
-            type
+          metafields(first: 20) {
+            edges {
+              node {
+                id
+                namespace
+                key
+                value
+                type
+              }
+            }
           }
           variants(first: 250) {
             pageInfo {
@@ -40,7 +44,45 @@ export const PRODUCTS_QUERY = `
                 sku
                 barcode
                 inventoryQuantity
-                metafields(identifiers: $metafieldIdentifiers) {
+                metafields(first: 10) {
+                  edges {
+                    node {
+                      id
+                      namespace
+                      key
+                      value
+                      type
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+export const PRODUCT_VARIANTS_QUERY = `
+  query GetProductVariants($productId: ID!, $first: Int!, $after: String) {
+    product(id: $productId) {
+      variants(first: $first, after: $after) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        edges {
+          node {
+            id
+            title
+            price
+            sku
+            barcode
+            inventoryQuantity
+            metafields(first: 10) {
+              edges {
+                node {
                   id
                   namespace
                   key
@@ -56,38 +98,8 @@ export const PRODUCTS_QUERY = `
   }
 `;
 
-export const PRODUCT_VARIANTS_QUERY = `
-  query GetProductVariants($productId: ID!, $first: Int!, $after: String, $metafieldIdentifiers: [HasMetafieldsIdentifier!]!) {
-    product(id: $productId) {
-      variants(first: $first, after: $after) {
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-        edges {
-          node {
-            id
-            title
-            price
-            sku
-            barcode
-            inventoryQuantity
-            metafields(identifiers: $metafieldIdentifiers) {
-              id
-              namespace
-              key
-              value
-              type
-            }
-          }
-        }
-      }
-    }
-  }
-`;
-
 export const SINGLE_PRODUCT_QUERY = `
-  query GetProduct($id: ID!, $metafieldIdentifiers: [HasMetafieldsIdentifier!]!) {
+  query GetProduct($id: ID!) {
     product(id: $id) {
       id
       title
@@ -97,12 +109,16 @@ export const SINGLE_PRODUCT_QUERY = `
       productType
       vendor
       tags
-      metafields(identifiers: $metafieldIdentifiers) {
-        id
-        namespace
-        key
-        value
-        type
+      metafields(first: 20) {
+        edges {
+          node {
+            id
+            namespace
+            key
+            value
+            type
+          }
+        }
       }
       variants(first: 250) {
         pageInfo {
@@ -116,12 +132,16 @@ export const SINGLE_PRODUCT_QUERY = `
             price
             sku
             inventoryQuantity
-            metafields(identifiers: $metafieldIdentifiers) {
-              id
-              namespace
-              key
-              value
-              type
+            metafields(first: 10) {
+              edges {
+                node {
+                  id
+                  namespace
+                  key
+                  value
+                  type
+                }
+              }
             }
           }
         }
