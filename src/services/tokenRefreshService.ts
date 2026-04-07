@@ -100,11 +100,10 @@ export class TokenRefreshService {
 
     if (!response.ok) {
       const body = await response.text().catch(() => "");
-      const isGrantTypeError =
-        response.status === 400 &&
-        (body.includes("invalid_grant") ||
-         body.includes("unsupported_grant_type") ||
-         body.includes("client_credentials"));
+      // Any 400/401/403/404 from the OAuth token endpoint is permanent —
+      // the client_credentials grant is not supported by this app type
+      // (Dev Dashboard, custom apps). Only 5xx are transient/retryable.
+      const isGrantTypeError = response.status >= 400 && response.status < 500;
       const err = new Error(
         `Shopify OAuth token request failed: HTTP ${response.status} — ${body}`
       );

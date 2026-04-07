@@ -162,7 +162,7 @@ export class RedisSearchService {
       };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
-      if (errorMessage.includes("Unknown Index name")) {
+      if (errorMessage.includes("Unknown Index name") || errorMessage.includes("no such index")) {
         return null;
       }
       throw error;
