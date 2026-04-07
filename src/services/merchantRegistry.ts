@@ -94,12 +94,10 @@ export async function seedMerchantFromEnv(): Promise<void> {
     registeredAt: new Date().toISOString(),
   };
 
-  // Register in Redis if not already present
-  const existing = await getMerchantRecord(domain);
-  if (!existing) {
-    await registerMerchant(record);
-    logger.info({ domain }, "[MerchantRegistry] Merchant registered in Redis");
-  }
+  // Always upsert in Redis — env vars are the source of truth on each deploy,
+  // so credentials must be refreshed even if the merchant already exists.
+  await registerMerchant(record);
+  evictClientFromPool(domain);
 
   // Always persist to Postgres for health checks, audit logs, and analytics
   try {
