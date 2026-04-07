@@ -5,8 +5,9 @@ import {
   Text,
   BlockStack,
   Badge,
-  Banner,
   SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
   Box,
   InlineStack,
   ProgressBar,
@@ -15,6 +16,10 @@ import { useApiClient } from "../hooks/useApiClient";
 import { useI18n } from "../i18n";
 import { usePollingInterval } from "../hooks/usePollingInterval";
 import { HealthEmptyState } from "../components/EmptyStates";
+import { useNavigate } from "react-router-dom";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { categorizeError } from "../utils/errorMessages";
+import type { CategorizedError } from "../utils/errorMessages";
 
 interface HealthComponent {
   name: string;
@@ -45,11 +50,12 @@ interface HealthHistory {
 export function HealthPage() {
   const { t } = useI18n();
   const api = useApiClient();
+  const navigate = useNavigate();
 
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [history, setHistory] = useState<HealthHistory[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
 
   const fetchHealthData = useCallback(async () => {
     try {
@@ -60,13 +66,14 @@ export function HealthPage() {
       ]);
 
       if (!healthRes.ok) {
-        throw new Error(t.error);
+        setError(categorizeError(healthRes.status, "HEALTH", t));
+        return;
       }
 
       setHealth(healthRes.data);
       setHistory(historyRes.ok && historyRes.data?.history ? historyRes.data.history : []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+    } catch {
+      setError(categorizeError(0, "HEALTH", t));
     } finally {
       setLoading(false);
     }
@@ -90,11 +97,38 @@ export function HealthPage() {
 
   if (loading) {
     return (
-      <Page title={t.system_health}>
-        <Card>
-          <SkeletonBodyText />
-        </Card>
-      </Page>
+      <SkeletonPage title={t.system_health} backAction>
+        <BlockStack gap="400">
+          <Card>
+            <BlockStack gap="300">
+              <InlineStack align="space-between">
+                <SkeletonDisplayText size="small" />
+                <SkeletonBodyText lines={1} />
+              </InlineStack>
+              <SkeletonBodyText lines={1} />
+            </BlockStack>
+          </Card>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "16px" }}>
+            {[1, 2, 3, 4].map((i) => (
+              <Card key={i}>
+                <BlockStack gap="200">
+                  <InlineStack align="space-between">
+                    <SkeletonDisplayText size="small" />
+                    <SkeletonBodyText lines={1} />
+                  </InlineStack>
+                  <SkeletonBodyText lines={2} />
+                </BlockStack>
+              </Card>
+            ))}
+          </div>
+          <Card>
+            <BlockStack gap="300">
+              <SkeletonDisplayText size="small" />
+              <SkeletonBodyText lines={3} />
+            </BlockStack>
+          </Card>
+        </BlockStack>
+      </SkeletonPage>
     );
   }
 
@@ -105,7 +139,7 @@ export function HealthPage() {
   // Show empty state if no health data
   if (!health && !loading) {
     return (
-      <Page title={t.system_health}>
+      <Page title={t.system_health} backAction={{ content: t.back_to_dashboard, onAction: () => navigate("/") }}>
         <HealthEmptyState onAction={fetchHealthData} />
       </Page>
     );
@@ -115,9 +149,11 @@ export function HealthPage() {
     <Page title={t.system_health}>
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical">
-            <p>{error}</p>
-          </Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchHealthData}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         {health && (

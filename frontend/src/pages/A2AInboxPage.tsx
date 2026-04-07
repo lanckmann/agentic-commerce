@@ -1,12 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Page,
   Card,
   Text,
   BlockStack,
   Badge,
-  Banner,
   SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
   Box,
   InlineStack,
   DataTable,
@@ -14,6 +15,9 @@ import {
 import { useApiClient } from "../hooks/useApiClient";
 import { useI18n } from "../i18n";
 import { A2AInboxEmptyState } from "../components/EmptyStates";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { categorizeError } from "../utils/errorMessages";
+import type { CategorizedError } from "../utils/errorMessages";
 
 interface A2AMessage {
   id: string;
@@ -46,42 +50,56 @@ export function A2AInboxPage() {
   const [messages, setMessages] = useState<A2AMessage[]>([]);
   const [stats, setStats] = useState<A2AStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
+
+  const fetchData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const [messagesRes, statsRes] = await Promise.all([
+        api.get<A2AMessage[]>("/api/a2a/inbox"),
+        api.get<A2AStats>("/api/a2a/stats"),
+      ]);
+
+      if (!messagesRes.ok || !statsRes.ok) {
+        const status = !messagesRes.ok ? messagesRes.status : statsRes.status;
+        setError(categorizeError(status, "A2A_INBOX", t));
+        return;
+      }
+
+      setMessages(messagesRes.data);
+      setStats(statsRes.data);
+    } catch {
+      setError(categorizeError(0, "A2A_INBOX", t));
+    } finally {
+      setLoading(false);
+    }
+  }, [api.get, t]);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const [messagesRes, statsRes] = await Promise.all([
-          api.get<A2AMessage[]>("/api/a2a/inbox"),
-          api.get<A2AStats>("/api/a2a/stats"),
-        ]);
-
-        if (!messagesRes.ok || !statsRes.ok) {
-          throw new Error(t.error_loading_data);
-        }
-
-        setMessages(messagesRes.data);
-        setStats(statsRes.data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t.error_loading_data);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchData();
-  }, [api.get, t]);
+  }, [fetchData]);
 
   if (loading) {
     return (
-      <Page title={t.a2a_inbox}>
-        <Card>
-          <SkeletonBodyText />
-        </Card>
-      </Page>
+      <SkeletonPage title={t.a2a_inbox} backAction>
+        <BlockStack gap="400">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
+            {[1, 2, 3].map((i) => (
+              <Card key={i}>
+                <BlockStack gap="200">
+                  <SkeletonBodyText lines={1} />
+                  <SkeletonDisplayText size="medium" />
+                </BlockStack>
+              </Card>
+            ))}
+          </div>
+          <Card>
+            <SkeletonBodyText lines={10} />
+          </Card>
+        </BlockStack>
+      </SkeletonPage>
     );
   }
 
@@ -93,9 +111,11 @@ export function A2AInboxPage() {
     <Page title={t.a2a_inbox}>
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical">
-            <p>{error}</p>
-          </Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchData}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         {stats && (

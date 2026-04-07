@@ -6,12 +6,14 @@ import {
   InlineStack,
   Box,
   SkeletonBodyText,
-  Banner,
   Button,
   Divider,
 } from "@shopify/polaris";
 import { useApiClient } from "./hooks/useApiClient";
 import { useI18n, Translations } from "./i18n";
+import { ErrorBanner } from "./components/ErrorBanner";
+import { categorizeError } from "./utils/errorMessages";
+import type { CategorizedError } from "./utils/errorMessages";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -68,17 +70,20 @@ export function ActivityLog() {
   const { t } = useI18n();
   const [activities, setActivities] = useState<ActivityEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
 
   const fetchActivities = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
       const response = await api.get<ActivityLogResponse>("/api/activity-log?limit=10");
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        setError(categorizeError(response.status, "ACTIVITY_LOG", t));
+        return;
+      }
       setActivities(response.data.activities || []);
     } catch {
-      setError(t.error);
+      setError(categorizeError(0, "ACTIVITY_LOG", t));
     } finally {
       setLoading(false);
     }
@@ -104,7 +109,11 @@ export function ActivityLog() {
       <Card>
         <BlockStack gap="300">
           <Text as="h2" variant="headingMd">{t.activity_log_title}</Text>
-          <Banner tone="warning"><p>{error}</p></Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchActivities}
+            onDismiss={() => setError(null)}
+          />
         </BlockStack>
       </Card>
     );

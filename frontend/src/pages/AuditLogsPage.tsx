@@ -5,8 +5,9 @@ import {
   Text,
   BlockStack,
   Badge,
-  Banner,
   SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
   InlineStack,
   DataTable,
   Button,
@@ -16,6 +17,10 @@ import {
 import { useApiClient } from "../hooks/useApiClient";
 import { useI18n } from "../i18n";
 import { AuditLogsEmptyState } from "../components/EmptyStates";
+import { useNavigate } from "react-router-dom";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { categorizeError } from "../utils/errorMessages";
+import type { CategorizedError } from "../utils/errorMessages";
 
 interface AuditLog {
   timestamp: string;
@@ -34,11 +39,12 @@ interface AuditStats {
 export function AuditLogsPage() {
   const { t } = useI18n();
   const api = useApiClient();
+  const navigate = useNavigate();
 
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [stats, setStats] = useState<AuditStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
 
   const [severity, setSeverity] = useState("");
   const [action, setAction] = useState("");
@@ -62,13 +68,14 @@ export function AuditLogsPage() {
       ]);
 
       if (!logsRes.ok || !statsRes.ok) {
-        throw new Error(t.error);
+        setError(categorizeError(!logsRes.ok ? logsRes.status : statsRes.status, "AUDIT_LOGS", t));
+        return;
       }
 
       setLogs(logsRes.data || []);
       setStats(statsRes.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+    } catch {
+      setError(categorizeError(0, "AUDIT_LOGS", t));
     } finally {
       setLoading(false);
     }
@@ -100,11 +107,32 @@ export function AuditLogsPage() {
 
   if (loading && logs.length === 0) {
     return (
-      <Page title={t.audit_logs}>
-        <Card>
-          <SkeletonBodyText />
-        </Card>
-      </Page>
+      <SkeletonPage title={t.audit_logs} backAction>
+        <BlockStack gap="400">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
+            {[1, 2, 3].map((i) => (
+              <Card key={i}>
+                <BlockStack gap="200">
+                  <SkeletonBodyText lines={1} />
+                  <SkeletonDisplayText size="medium" />
+                </BlockStack>
+              </Card>
+            ))}
+          </div>
+          <Card>
+            <BlockStack gap="300">
+              <SkeletonDisplayText size="small" />
+              <InlineStack gap="200">
+                <SkeletonBodyText lines={2} />
+                <SkeletonBodyText lines={2} />
+              </InlineStack>
+            </BlockStack>
+          </Card>
+          <Card>
+            <SkeletonBodyText lines={15} />
+          </Card>
+        </BlockStack>
+      </SkeletonPage>
     );
   }
 
@@ -112,9 +140,11 @@ export function AuditLogsPage() {
     <Page title={t.audit_logs}>
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical">
-            <p>{error}</p>
-          </Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchLogs}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         {stats && (
@@ -210,7 +240,7 @@ export function AuditLogsPage() {
                 ])}
               />
             ) : (
-              <AuditLogsEmptyState />
+              <AuditLogsEmptyState onAction={() => navigate("/")} />
             )}
           </BlockStack>
         </Card>

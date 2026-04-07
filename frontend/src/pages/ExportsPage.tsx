@@ -5,8 +5,9 @@ import {
   Text,
   BlockStack,
   Badge,
-  Banner,
   SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
   DataTable,
   Button,
   Modal,
@@ -18,6 +19,9 @@ import { useI18n } from "../i18n";
 import { ArrowDownIcon } from "@shopify/polaris-icons";
 import { useAppStore } from "../stores";
 import { ExportsEmptyState } from "../components/EmptyStates";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { categorizeError } from "../utils/errorMessages";
+import type { CategorizedError } from "../utils/errorMessages";
 
 interface Export {
   id: string;
@@ -44,7 +48,7 @@ export function ExportsPage() {
   const [exports, setExports] = useState<Export[]>([]);
   const [stats, setStats] = useState<ExportStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
   const [createModal, setCreateModal] = useState(false);
   const [exportType, setExportType] = useState("");
   const [exportFormat, setExportFormat] = useState("csv");
@@ -64,36 +68,37 @@ export function ExportsPage() {
     { label: "JSON", value: "json" },
   ];
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
+  const fetchData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
 
-        const [exportsRes, statsRes] = await Promise.all([
-          api.get<Export[]>("/api/exports"),
-          api.get<ExportStats>("/api/exports/stats"),
-        ]);
+      const [exportsRes, statsRes] = await Promise.all([
+        api.get<Export[]>("/api/exports"),
+        api.get<ExportStats>("/api/exports/stats"),
+      ]);
 
-        if (!exportsRes.ok || !statsRes.ok) {
-          throw new Error(t.error_loading_data);
-        }
-
-        setExports(exportsRes.data);
-        setStats(statsRes.data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t.error_loading_data);
-      } finally {
-        setLoading(false);
+      if (!exportsRes.ok || !statsRes.ok) {
+        setError(categorizeError(!exportsRes.ok ? exportsRes.status : statsRes.status, "EXPORTS", t));
+        return;
       }
-    };
 
-    fetchData();
+      setExports(exportsRes.data);
+      setStats(statsRes.data);
+    } catch {
+      setError(categorizeError(0, "EXPORTS", t));
+    } finally {
+      setLoading(false);
+    }
   }, [api, t]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const handleCreateExport = useCallback(async () => {
     if (!exportType) {
-      setError(t.select_export_type);
+      useAppStore.getState().addToast({ content: t.select_export_type, tone: "error" });
       return;
     }
 
@@ -105,7 +110,8 @@ export function ExportsPage() {
       });
 
       if (!response.ok) {
-        throw new Error(t.error_creating_export);
+        setError(categorizeError(response.status, "EXPORT_CREATE", t));
+        return;
       }
 
       setExports([response.data, ...exports]);
@@ -113,8 +119,8 @@ export function ExportsPage() {
       setExportType("");
       setExportFormat("csv");
       useAppStore.getState().addToast({ content: t.toast_export_created, tone: "success" });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error_creating_export);
+    } catch {
+      setError(categorizeError(0, "EXPORT_CREATE", t));
     } finally {
       setSaving(false);
     }
@@ -126,7 +132,8 @@ export function ExportsPage() {
         const response = await fetch(`/api/exports/${exportId}/download`);
 
         if (!response.ok) {
-          throw new Error(t.error_downloading_export);
+          setError(categorizeError(response.status, "EXPORT_DOWNLOAD", t));
+          return;
         }
 
         const blob = await response.blob();
@@ -138,10 +145,8 @@ export function ExportsPage() {
         a.click();
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : t.error_downloading_export
-        );
+      } catch {
+        setError(categorizeError(0, "EXPORT_DOWNLOAD", t));
       }
     },
     [exportFormat, fetch, t]
@@ -171,11 +176,23 @@ export function ExportsPage() {
 
   if (loading) {
     return (
-      <Page title={t.exports}>
-        <Card>
-          <SkeletonBodyText />
-        </Card>
-      </Page>
+      <SkeletonPage title={t.exports} backAction>
+        <BlockStack gap="400">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "16px" }}>
+            {[1, 2, 3, 4].map((i) => (
+              <Card key={i}>
+                <BlockStack gap="200">
+                  <SkeletonBodyText lines={1} />
+                  <SkeletonDisplayText size="medium" />
+                </BlockStack>
+              </Card>
+            ))}
+          </div>
+          <Card>
+            <SkeletonBodyText lines={8} />
+          </Card>
+        </BlockStack>
+      </SkeletonPage>
     );
   }
 
@@ -183,9 +200,11 @@ export function ExportsPage() {
     <Page title={t.exports}>
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical">
-            <p>{error}</p>
-          </Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchData}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         {stats && (

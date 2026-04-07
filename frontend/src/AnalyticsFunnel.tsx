@@ -9,7 +9,6 @@ import {
   Badge,
   Box,
   SkeletonBodyText,
-  Banner,
   Select,
   Tooltip,
   Button,
@@ -23,6 +22,9 @@ import { useI18n } from "./i18n";
 import { AnalyticsEmptyState } from "./components/EmptyStates";
 import { formatCurrency } from "./utils/format";
 import styles from "./AnalyticsFunnel.module.css";
+import { ErrorBanner } from "./components/ErrorBanner";
+import { categorizeError } from "./utils/errorMessages";
+import type { CategorizedError } from "./utils/errorMessages";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -60,7 +62,7 @@ export function AnalyticsFunnel() {
   const api = useApiClient();
   const [data, setData] = useState<FunnelData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
   const [days, setDays] = useState("30");
   const [exportPopoverActive, setExportPopoverActive] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -145,14 +147,17 @@ export function AnalyticsFunnel() {
       setLoading(true);
       setError(null);
       const response = await api.get<FunnelData>(`/api/analytics/funnel?days=${days}`);
-      if (!response.ok) throw new Error(`${response.status}`);
+      if (!response.ok) {
+        setError(categorizeError(response.status, "ANALYTICS_FUNNEL", t));
+        return;
+      }
       setData(response.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+    } catch {
+      setError(categorizeError(0, "ANALYTICS_FUNNEL", t));
     } finally {
       setLoading(false);
     }
-  }, [api.get, days, t.error]);
+  }, [api.get, days, t]);
 
   useEffect(() => {
     fetchFunnel();
@@ -169,12 +174,20 @@ export function AnalyticsFunnel() {
     );
   }
 
-  if (error || !data) {
+  if (error) {
+    return (
+      <ErrorBanner
+        error={error}
+        onRetry={fetchFunnel}
+        onDismiss={() => setError(null)}
+      />
+    );
+  }
+
+  if (!data) {
     return (
       <Card>
-        <Banner tone="critical">
-          <p>{error || t.error}</p>
-        </Banner>
+        <SkeletonBodyText lines={6} />
       </Card>
     );
   }

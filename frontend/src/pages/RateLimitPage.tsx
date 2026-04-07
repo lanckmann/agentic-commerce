@@ -5,8 +5,9 @@ import {
   Text,
   BlockStack,
   Badge,
-  Banner,
   SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
   InlineStack,
   Button,
   Modal,
@@ -15,6 +16,10 @@ import { useApiClient } from "../hooks/useApiClient";
 import { useI18n } from "../i18n";
 import { useAppStore } from "../stores";
 import { RateLimitEmptyState } from "../components/EmptyStates";
+import { useNavigate } from "react-router-dom";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { categorizeError } from "../utils/errorMessages";
+import type { CategorizedError } from "../utils/errorMessages";
 
 interface RateLimitStats {
   total_checks: number;
@@ -37,10 +42,11 @@ interface RateLimitData {
 export function RateLimitPage() {
   const { t } = useI18n();
   const api = useApiClient();
+  const navigate = useNavigate();
 
   const [data, setData] = useState<RateLimitData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [flushModal, setFlushModal] = useState(false);
 
@@ -52,12 +58,13 @@ export function RateLimitPage() {
       const res = await api.get<RateLimitData>("/api/rate-limit/stats");
 
       if (!res.ok) {
-        throw new Error(t.error);
+        setError(categorizeError(res.status, "RATE_LIMIT", t));
+        return;
       }
 
       setData(res.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+    } catch {
+      setError(categorizeError(0, "RATE_LIMIT", t));
     } finally {
       setLoading(false);
     }
@@ -75,14 +82,15 @@ export function RateLimitPage() {
       const res = await api.post("/api/rate-limit/flush");
 
       if (!res.ok) {
-        throw new Error("Failed to flush stats");
+        setError(categorizeError(res.status, "RATE_LIMIT_FLUSH", t));
+        return;
       }
 
       setFlushModal(false);
       await fetchData();
       useAppStore.getState().addToast({ content: t.toast_rate_limits_flushed, tone: "success" });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+    } catch {
+      setError(categorizeError(0, "RATE_LIMIT_FLUSH", t));
     } finally {
       setActionLoading(false);
     }
@@ -90,11 +98,33 @@ export function RateLimitPage() {
 
   if (loading) {
     return (
-      <Page title={t.rate_limiting}>
-        <Card>
-          <SkeletonBodyText />
-        </Card>
-      </Page>
+      <SkeletonPage title={t.rate_limiting} backAction>
+        <BlockStack gap="400">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
+            {[1, 2, 3].map((i) => (
+              <Card key={i}>
+                <BlockStack gap="200">
+                  <SkeletonBodyText lines={1} />
+                  <SkeletonDisplayText size="medium" />
+                </BlockStack>
+              </Card>
+            ))}
+          </div>
+          <Card>
+            <SkeletonBodyText lines={2} />
+          </Card>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "16px" }}>
+            {[1, 2, 3, 4].map((i) => (
+              <Card key={i}>
+                <BlockStack gap="200">
+                  <SkeletonDisplayText size="small" />
+                  <SkeletonBodyText lines={3} />
+                </BlockStack>
+              </Card>
+            ))}
+          </div>
+        </BlockStack>
+      </SkeletonPage>
     );
   }
 
@@ -102,13 +132,15 @@ export function RateLimitPage() {
     <Page title={t.rate_limiting}>
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical">
-            <p>{error}</p>
-          </Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchData}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         {!data || data.stats.total_checks === 0 ? (
-          <RateLimitEmptyState />
+          <RateLimitEmptyState onAction={() => navigate("/api-keys")} />
         ) : (
           <>
             <div
@@ -222,6 +254,7 @@ export function RateLimitPage() {
           content: t.flush,
           onAction: handleFlushStats,
           loading: actionLoading,
+          destructive: true,
         }}
         secondaryActions={[
           {

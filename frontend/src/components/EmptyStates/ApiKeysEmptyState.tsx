@@ -21,6 +21,11 @@ export function ApiKeysEmptyState({ onAction }: ApiKeysEmptyStateProps) {
               }
             : undefined
         }
+        secondaryAction={{
+          content: t.empty_api_keys_secondary_cta,
+          url: "https://docs.agenticcommerce.com/api",
+          external: true,
+        }}
       >
         <p>{t.empty_api_keys_description}</p>
       </EmptyState>

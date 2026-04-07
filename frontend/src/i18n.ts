@@ -212,6 +212,10 @@ export interface Translations {
   redemption_value: string;
   save: string;
   save_key_warning: string;
+  discard: string;
+  unsaved_changes: string;
+  unsaved_changes_message: string;
+  uninstall_template_title: string;
   scopes: string;
   search: string;
   search_templates: string;
@@ -305,6 +309,7 @@ export interface Translations {
   error_network_title: string;
   error_network_description: string;
   error_generic_description: string;
+  error_field_required: string;
   error_contact_support: string;
   error_code_label: string;
 
@@ -406,50 +411,55 @@ export interface Translations {
   empty_analytics_title: string;
   empty_analytics_description: string;
   empty_analytics_cta: string;
-  
+  empty_analytics_secondary_cta: string;
+
   empty_billing_title: string;
   empty_billing_description: string;
   empty_billing_cta: string;
-  
+
   empty_loyalty_title: string;
   empty_loyalty_description: string;
   empty_loyalty_cta: string;
-  
+
   empty_api_keys_title: string;
   empty_api_keys_description: string;
   empty_api_keys_cta: string;
-  
+  empty_api_keys_secondary_cta: string;
+
   empty_audit_logs_title: string;
   empty_audit_logs_description: string;
   empty_audit_logs_cta: string;
-  
+
   empty_a2a_title: string;
   empty_a2a_description: string;
   empty_a2a_cta: string;
-  
+  empty_a2a_footer: string;
+
   empty_exports_title: string;
   empty_exports_description: string;
   empty_exports_cta: string;
-  
+
   empty_health_title: string;
   empty_health_description: string;
   empty_health_cta: string;
-  
+  empty_health_footer: string;
+
   empty_rate_limit_title: string;
   empty_rate_limit_description: string;
   empty_rate_limit_cta: string;
-  
+
   empty_scheduler_title: string;
   empty_scheduler_description: string;
   empty_scheduler_cta: string;
-  
+
   empty_templates_title: string;
   empty_templates_description: string;
   empty_templates_cta: string;
-  
+
   empty_webhooks_title: string;
   empty_webhooks_description: string;
   empty_webhooks_cta: string;
+  empty_webhooks_footer: string;
   
   empty_products_title: string;
   empty_products_description: string;
@@ -809,6 +819,10 @@ const FR: Translations = {
   redemption_value: "Valeur de rachat",
   save: "Sauvegarder",
   save_key_warning: "Sauvegardez cette clé maintenant — elle ne sera plus affichée.",
+  discard: "Annuler les modifications",
+  unsaved_changes: "Modifications non sauvegardées",
+  unsaved_changes_message: "Vous avez des modifications non sauvegardées. Voulez-vous les ignorer ?",
+  uninstall_template_title: "Désinstaller le template",
   scopes: "Permissions",
   search: "Rechercher",
   search_templates: "Rechercher des templates",
@@ -898,6 +912,7 @@ const FR: Translations = {
   error_network_title: "Problème de connexion",
   error_network_description: "Vérifiez votre connexion internet et réessayez.",
   error_generic_description: "Une erreur inattendue est survenue. Si le problème persiste, contactez le support.",
+  error_field_required: "Ce champ est requis",
   error_contact_support: "Contacter le support",
   error_code_label: "Code erreur",
 
@@ -988,53 +1003,58 @@ const FR: Translations = {
   empty_dashboard_step3_title: "3. Connecter un agent IA",
   empty_dashboard_step3_desc: "Partagez votre endpoint MCP avec ChatGPT, Claude ou tout autre agent compatible.",
 
-  empty_analytics_title: "Pas encore de données",
-  empty_analytics_description: "Votre première commande attribuée à l'IA apparaîtra ici.",
-  empty_analytics_cta: "Voir le guide d'intégration",
+  empty_analytics_title: "Pas encore de données analytiques",
+  empty_analytics_description: "Les analyses apparaîtront dès que les agents IA commenceront à interagir avec vos produits.",
+  empty_analytics_cta: "Voir le tableau de bord",
+  empty_analytics_secondary_cta: "En savoir plus sur l'attribution IA",
 
-  empty_billing_title: "Aucun historique de facturation",
-  empty_billing_description: "Votre historique de paiements et factures apparaîtra ici après votre premier cycle de facturation.",
+  empty_billing_title: "Aucun abonnement actif",
+  empty_billing_description: "Choisissez un plan pour débloquer plus de commandes IA et de fonctionnalités.",
   empty_billing_cta: "Voir les plans disponibles",
 
-  empty_loyalty_title: "Programme de fidélité vide",
-  empty_loyalty_description: "Les membres fidélité seront automatiquement enregistrés lorsque les agents IA traiteront des commandes pour vos clients.",
-  empty_loyalty_cta: "Configurer les règles de fidélité",
+  empty_loyalty_title: "Programme de fidélité non configuré",
+  empty_loyalty_description: "Configurez votre programme de fidélité pour récompenser les clients récurrents des agents IA.",
+  empty_loyalty_cta: "Configurer la fidélité",
 
-  empty_api_keys_title: "Aucune clé API",
-  empty_api_keys_description: "Créez des clés API pour permettre aux applications tierces d'accéder à vos données de manière sécurisée.",
-  empty_api_keys_cta: "Créer votre première clé API",
+  empty_api_keys_title: "Aucune clé API créée",
+  empty_api_keys_description: "Créez une clé API pour connecter des agents IA externes à votre boutique.",
+  empty_api_keys_cta: "Créer une clé API",
+  empty_api_keys_secondary_cta: "Lire la documentation API",
 
-  empty_audit_logs_title: "Journal d'audit vide",
-  empty_audit_logs_description: "Les événements de sécurité et les actions importantes seront automatiquement enregistrés ici.",
-  empty_audit_logs_cta: "En savoir plus sur l'audit",
+  empty_audit_logs_title: "Aucune activité enregistrée",
+  empty_audit_logs_description: "Les journaux d'audit apparaîtront au fur et à mesure des événements dans votre boutique.",
+  empty_audit_logs_cta: "Aller au tableau de bord",
 
-  empty_a2a_title: "Aucun message A2A",
-  empty_a2a_description: "Les communications agent-à-agent apparaîtront ici lorsque des agents IA collaboreront pour servir vos clients.",
-  empty_a2a_cta: "Configurer A2A Messaging",
+  empty_a2a_title: "Aucun message d'agent",
+  empty_a2a_description: "Les messages apparaîtront lorsque des agents IA collaboreront sur les demandes clients.",
+  empty_a2a_cta: "En savoir plus sur A2A",
+  empty_a2a_footer: "Disponible sur les plans Growth et supérieurs.",
 
-  empty_exports_title: "Aucun export de données",
-  empty_exports_description: "Exportez vos données analytiques, clients ou commandes en CSV ou JSON pour vos rapports.",
-  empty_exports_cta: "Créer votre premier export",
+  empty_exports_title: "Aucun export",
+  empty_exports_description: "Exportez vos données analytiques, produits ou commandes en CSV ou JSON.",
+  empty_exports_cta: "Créer un export",
 
-  empty_health_title: "Données de santé indisponibles",
-  empty_health_description: "Les métriques de santé système apparaîtront ici une fois le monitoring actif.",
+  empty_health_title: "Chargement des données de santé",
+  empty_health_description: "Les métriques de santé système se rafraîchissent toutes les 30 secondes.",
   empty_health_cta: "Actualiser le statut",
+  empty_health_footer: "L'actualisation automatique est active.",
 
-  empty_rate_limit_title: "Aucune statistique de débit",
-  empty_rate_limit_description: "Les statistiques de limitation de débit apparaîtront après les premières requêtes API.",
-  empty_rate_limit_cta: "Voir la documentation API",
+  empty_rate_limit_title: "Aucune donnée de limitation",
+  empty_rate_limit_description: "Les statistiques de limitation apparaîtront dès le début du trafic API.",
+  empty_rate_limit_cta: "Voir les clés API",
 
   empty_scheduler_title: "Aucune tâche planifiée",
-  empty_scheduler_description: "Planifiez des tâches automatisées pour la synchronisation de catalogue et l'enrichissement IA.",
-  empty_scheduler_cta: "Créer une tâche planifiée",
+  empty_scheduler_description: "Planifiez la réindexation du catalogue et l'enrichissement sémantique.",
+  empty_scheduler_cta: "Créer une tâche",
 
   empty_templates_title: "Aucun template installé",
-  empty_templates_description: "Parcourez notre marketplace pour installer des templates de configuration prêts à l'emploi.",
+  empty_templates_description: "Parcourez les templates prêts à l'emploi pour recommandations, chatbots et checkout.",
   empty_templates_cta: "Parcourir les templates",
 
   empty_webhooks_title: "File de webhooks vide",
-  empty_webhooks_description: "Les webhooks en attente de traitement apparaîtront ici lorsque des événements Shopify seront reçus.",
+  empty_webhooks_description: "Les événements apparaîtront ici lorsque Shopify enverra des webhooks.",
   empty_webhooks_cta: "Configurer les webhooks",
+  empty_webhooks_footer: "C'est normal si votre boutique n'a pas d'activité récente.",
 
   empty_products_title: "Aucun produit disponible",
   empty_products_description: "Connectez votre boutique Shopify pour voir votre catalogue.",
@@ -1394,6 +1414,10 @@ const EN: Translations = {
   redemption_value: "Redemption Value",
   save: "Save",
   save_key_warning: "Save this key now — it won't be shown again.",
+  discard: "Discard",
+  unsaved_changes: "Unsaved changes",
+  unsaved_changes_message: "You have unsaved changes. Do you want to discard them?",
+  uninstall_template_title: "Uninstall template",
   scopes: "Scopes",
   search: "Search",
   search_templates: "Search templates",
@@ -1483,6 +1507,7 @@ const EN: Translations = {
   error_network_title: "Connection issue",
   error_network_description: "Check your internet connection and try again.",
   error_generic_description: "An unexpected error occurred. If the problem persists, contact support.",
+  error_field_required: "This field is required",
   error_contact_support: "Contact support",
   error_code_label: "Error code",
 
@@ -1573,53 +1598,58 @@ const EN: Translations = {
   empty_dashboard_step3_title: "3. Connect an AI agent",
   empty_dashboard_step3_desc: "Share your MCP endpoint with ChatGPT, Claude, or any compatible AI agent.",
 
-  empty_analytics_title: "No data yet",
-  empty_analytics_description: "Your first AI-attributed order will appear here.",
-  empty_analytics_cta: "View integration guide",
+  empty_analytics_title: "No analytics data yet",
+  empty_analytics_description: "Analytics will appear once AI agents start interacting with your products.",
+  empty_analytics_cta: "View Dashboard",
+  empty_analytics_secondary_cta: "Learn about AI attribution",
 
-  empty_billing_title: "No billing history",
-  empty_billing_description: "Your payment history and invoices will appear here after your first billing cycle.",
-  empty_billing_cta: "View available plans",
+  empty_billing_title: "No active subscription",
+  empty_billing_description: "Choose a plan to unlock more AI orders and features.",
+  empty_billing_cta: "View Plans",
 
-  empty_loyalty_title: "Loyalty program is empty",
-  empty_loyalty_description: "Loyalty members will be automatically registered when AI agents process orders for your customers.",
-  empty_loyalty_cta: "Configure loyalty rules",
+  empty_loyalty_title: "Loyalty program not configured",
+  empty_loyalty_description: "Set up your loyalty program to reward returning AI customers.",
+  empty_loyalty_cta: "Configure Loyalty",
 
-  empty_api_keys_title: "No API keys",
-  empty_api_keys_description: "Create API keys to allow third-party applications to securely access your data.",
-  empty_api_keys_cta: "Create your first API key",
+  empty_api_keys_title: "No API keys created",
+  empty_api_keys_description: "Create an API key to connect external AI agents to your store.",
+  empty_api_keys_cta: "Create API Key",
+  empty_api_keys_secondary_cta: "Read API documentation",
 
-  empty_audit_logs_title: "Audit log is empty",
-  empty_audit_logs_description: "Security events and important actions will be automatically recorded here.",
-  empty_audit_logs_cta: "Learn more about auditing",
+  empty_audit_logs_title: "No activity recorded",
+  empty_audit_logs_description: "Audit logs will appear as events occur in your store.",
+  empty_audit_logs_cta: "Go to Dashboard",
 
-  empty_a2a_title: "No A2A messages",
-  empty_a2a_description: "Agent-to-agent communications will appear here when AI agents collaborate to serve your customers.",
-  empty_a2a_cta: "Configure A2A Messaging",
+  empty_a2a_title: "No agent messages yet",
+  empty_a2a_description: "Messages will appear when AI agents collaborate on customer requests.",
+  empty_a2a_cta: "Learn about A2A",
+  empty_a2a_footer: "Available on Growth plans and above.",
 
-  empty_exports_title: "No data exports",
-  empty_exports_description: "Export your analytics, customer, or order data in CSV or JSON format for your reports.",
-  empty_exports_cta: "Create your first export",
+  empty_exports_title: "No exports yet",
+  empty_exports_description: "Export your analytics, products, or order data in CSV or JSON.",
+  empty_exports_cta: "Create Export",
 
-  empty_health_title: "Health data unavailable",
-  empty_health_description: "System health metrics will appear here once monitoring is active.",
+  empty_health_title: "Health data loading",
+  empty_health_description: "System health metrics refresh every 30 seconds.",
   empty_health_cta: "Refresh status",
+  empty_health_footer: "Auto-refresh is active.",
 
-  empty_rate_limit_title: "No rate limit statistics",
-  empty_rate_limit_description: "Rate limiting statistics will appear after the first API requests.",
-  empty_rate_limit_cta: "View API documentation",
+  empty_rate_limit_title: "No rate limit data",
+  empty_rate_limit_description: "Rate limit stats will appear once API traffic begins.",
+  empty_rate_limit_cta: "View API Keys",
 
   empty_scheduler_title: "No scheduled tasks",
-  empty_scheduler_description: "Schedule automated tasks for catalog synchronization and AI enrichment.",
-  empty_scheduler_cta: "Create a scheduled task",
+  empty_scheduler_description: "Schedule catalog reindexing and semantic enrichment.",
+  empty_scheduler_cta: "Create Task",
 
   empty_templates_title: "No templates installed",
-  empty_templates_description: "Browse our marketplace to install ready-to-use configuration templates.",
-  empty_templates_cta: "Browse templates",
+  empty_templates_description: "Browse pre-built templates for recommendations, chatbots, and checkout flows.",
+  empty_templates_cta: "Browse Templates",
 
   empty_webhooks_title: "Webhook queue is empty",
-  empty_webhooks_description: "Pending webhooks will appear here when Shopify events are received.",
+  empty_webhooks_description: "Events will appear here as Shopify sends webhooks.",
   empty_webhooks_cta: "Configure webhooks",
+  empty_webhooks_footer: "This is normal if your store has no recent activity.",
 
   empty_products_title: "No products available",
   empty_products_description: "Connect your Shopify store to see your catalog.",

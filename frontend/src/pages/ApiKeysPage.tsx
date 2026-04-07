@@ -7,6 +7,8 @@ import {
   Badge,
   Banner,
   SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
   Box,
   InlineStack,
   DataTable,
@@ -20,6 +22,9 @@ import { useI18n } from "../i18n";
 import { ClipboardIcon } from "@shopify/polaris-icons";
 import { useAppStore } from "../stores";
 import { ApiKeysEmptyState } from "../components/EmptyStates";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { categorizeError } from "../utils/errorMessages";
+import type { CategorizedError } from "../utils/errorMessages";
 
 interface ApiKey {
   id: string;
@@ -36,7 +41,9 @@ export function ApiKeysPage() {
 
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
+  const [keyNameError, setKeyNameError] = useState("");
+  const [scopesError, setScopesError] = useState("");
   const [createModal, setCreateModal] = useState(false);
   const [keyName, setKeyName] = useState("");
   const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
@@ -50,29 +57,41 @@ export function ApiKeysPage() {
     { label: t.write_analytics, value: "write:analytics" },
   ];
 
-  useEffect(() => {
-    const fetchKeys = async () => {
-      try {
-        setLoading(true);
-        setError(null);
+  const fetchKeys = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
 
-        const response = await api.get<ApiKey[]>("/api/developer/keys");
-        if (!response.ok) {
-          throw new Error(t.error_loading_data);
-        }
-
-        setKeys(response.data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t.error_loading_data);
-      } finally {
-        setLoading(false);
+      const response = await api.get<ApiKey[]>("/api/developer/keys");
+      if (!response.ok) {
+        setError(categorizeError(response.status, "API_KEYS", t));
+        return;
       }
-    };
 
-    fetchKeys();
+      setKeys(response.data);
+    } catch {
+      setError(categorizeError(0, "API_KEYS", t));
+    } finally {
+      setLoading(false);
+    }
   }, [api, t]);
 
+  useEffect(() => {
+    fetchKeys();
+  }, [fetchKeys]);
+
   const handleCreateKey = useCallback(async () => {
+    if (!keyName.trim()) {
+      setKeyNameError(t.error_field_required);
+      return;
+    }
+    if (selectedScopes.length === 0) {
+      setScopesError(t.error_field_required);
+      return;
+    }
+    setKeyNameError("");
+    setScopesError("");
+
     try {
       setSaving(true);
       const response = await api.post("/api/developer/keys", {
@@ -81,7 +100,8 @@ export function ApiKeysPage() {
       });
 
       if (!response.ok) {
-        throw new Error(t.error_creating_key);
+        setError(categorizeError(response.status, "API_KEY_CREATE", t));
+        return;
       }
 
       const data = response.data as any;
@@ -89,8 +109,8 @@ export function ApiKeysPage() {
       setKeys([...keys, data.key]);
       setKeyName("");
       setSelectedScopes([]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error_creating_key);
+    } catch {
+      setError(categorizeError(0, "API_KEY_CREATE", t));
     } finally {
       setSaving(false);
     }
@@ -106,11 +126,24 @@ export function ApiKeysPage() {
 
   if (loading) {
     return (
-      <Page title={t.api_keys}>
-        <Card>
-          <SkeletonBodyText />
-        </Card>
-      </Page>
+      <SkeletonPage title={t.api_keys} backAction>
+        <BlockStack gap="400">
+          <SkeletonBodyText lines={2} />
+          <Card>
+            <BlockStack gap="300">
+              {[1, 2, 3].map((i) => (
+                <BlockStack key={i} gap="200">
+                  <InlineStack align="space-between">
+                    <SkeletonDisplayText size="small" />
+                    <SkeletonBodyText lines={1} />
+                  </InlineStack>
+                  <SkeletonBodyText lines={1} />
+                </BlockStack>
+              ))}
+            </BlockStack>
+          </Card>
+        </BlockStack>
+      </SkeletonPage>
     );
   }
 
@@ -118,9 +151,11 @@ export function ApiKeysPage() {
     <Page title={t.api_keys}>
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical">
-            <p>{error}</p>
-          </Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchKeys}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         {newKey && (
@@ -215,9 +250,11 @@ export function ApiKeysPage() {
               onChange={setKeyName}
               placeholder={t.production_api_key}
               autoComplete="off"
+              error={keyNameError}
             />
             <Select
               label={t.scopes}
+              error={scopesError}
               options={[
                 { label: t.select_scopes, value: "" },
                 ...scopeOptions,

@@ -4,8 +4,9 @@ import {
   Card,
   Text,
   BlockStack,
-  Banner,
   SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
   InlineStack,
   DataTable,
   Button,
@@ -15,6 +16,9 @@ import { useApiClient } from "../hooks/useApiClient";
 import { useI18n } from "../i18n";
 import { useAppStore } from "../stores";
 import { WebhooksEmptyState } from "../components/EmptyStates";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { categorizeError } from "../utils/errorMessages";
+import type { CategorizedError } from "../utils/errorMessages";
 
 interface QueueStats {
   pending: number;
@@ -38,7 +42,7 @@ export function WebhooksPage() {
   const [stats, setStats] = useState<QueueStats | null>(null);
   const [dlqJobs, setDlqJobs] = useState<DLQJob[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [purgeModal, setPurgeModal] = useState(false);
 
@@ -53,13 +57,15 @@ export function WebhooksPage() {
       ]);
 
       if (!statsRes.ok || !dlqRes.ok) {
-        throw new Error(t.error);
+        const failedStatus = !statsRes.ok ? statsRes.status : dlqRes.status;
+        setError(categorizeError(failedStatus, "WEBHOOKS", t));
+        return;
       }
 
       setStats(statsRes.data);
       setDlqJobs(dlqRes.data || []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+    } catch {
+      setError(categorizeError(0, "WEBHOOKS", t));
     } finally {
       setLoading(false);
     }
@@ -75,13 +81,14 @@ export function WebhooksPage() {
       const res = await api.post("/api/webhooks/queue/process", {});
 
       if (!res.ok) {
-        throw new Error("Failed to process queue");
+        setError(categorizeError(res.status, "WEBHOOK_PROCESS", t));
+        return;
       }
 
       useAppStore.getState().addToast({ content: t.toast_queue_processed, tone: "success" });
       await fetchData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+    } catch {
+      setError(categorizeError(0, "WEBHOOK_PROCESS", t));
     } finally {
       setActionLoading(null);
     }
@@ -94,12 +101,13 @@ export function WebhooksPage() {
         const res = await api.post(`/api/webhooks/dlq/${jobId}/retry`, {});
 
         if (!res.ok) {
-          throw new Error("Failed to retry job");
+          setError(categorizeError(res.status, "WEBHOOK_RETRY", t));
+          return;
         }
 
         await fetchData();
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t.error);
+      } catch {
+        setError(categorizeError(0, "WEBHOOK_RETRY", t));
       } finally {
         setActionLoading(null);
       }
@@ -113,14 +121,15 @@ export function WebhooksPage() {
       const res = await api.delete("/api/webhooks/dlq");
 
       if (!res.ok) {
-        throw new Error("Failed to purge DLQ");
+        setError(categorizeError(res.status, "WEBHOOK_PURGE", t));
+        return;
       }
 
       useAppStore.getState().addToast({ content: t.toast_dlq_purged, tone: "success" });
       setPurgeModal(false);
       await fetchData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+    } catch {
+      setError(categorizeError(0, "WEBHOOK_PURGE", t));
     } finally {
       setActionLoading(null);
     }
@@ -133,11 +142,32 @@ export function WebhooksPage() {
 
   if (loading) {
     return (
-      <Page title={t.webhook_queue}>
-        <Card>
-          <SkeletonBodyText />
-        </Card>
-      </Page>
+      <SkeletonPage title={t.webhook_queue} backAction>
+        <BlockStack gap="400">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "16px" }}>
+            {[1, 2, 3, 4].map((i) => (
+              <Card key={i}>
+                <BlockStack gap="200">
+                  <SkeletonBodyText lines={1} />
+                  <SkeletonDisplayText size="medium" />
+                </BlockStack>
+              </Card>
+            ))}
+          </div>
+          <Card>
+            <SkeletonBodyText lines={2} />
+          </Card>
+          <Card>
+            <BlockStack gap="300">
+              <InlineStack align="space-between">
+                <SkeletonDisplayText size="small" />
+                <SkeletonBodyText lines={1} />
+              </InlineStack>
+              <SkeletonBodyText lines={5} />
+            </BlockStack>
+          </Card>
+        </BlockStack>
+      </SkeletonPage>
     );
   }
 
@@ -145,9 +175,11 @@ export function WebhooksPage() {
     <Page title={t.webhook_queue}>
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical">
-            <p>{error}</p>
-          </Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchData}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         {stats && (
@@ -273,6 +305,7 @@ export function WebhooksPage() {
           content: t.purge,
           onAction: handlePurgeDLQ,
           loading: actionLoading === "purge",
+          destructive: true,
         }}
         secondaryActions={[
           {

@@ -1,6 +1,13 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { SkeletonBodyText, Page, Card } from "@shopify/polaris";
+import {
+  SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
+  Card,
+  BlockStack,
+  Layout,
+} from "@shopify/polaris";
 import { useAppStore } from "./stores/useAppStore";
 
 // Lazy-load all pages for code splitting
@@ -21,14 +28,30 @@ const LoginPage = lazy(() => import("./pages/LoginPage").then(m => ({ default: m
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage").then(m => ({ default: m.NotFoundPage })));
 const OnboardingPage = lazy(() => import("./OnboardingWizard").then(m => ({ default: m.OnboardingWizard })));
 
-// Skeleton fallback component
+// Skeleton fallback component for Suspense lazy loading
 function PageSkeleton() {
   return (
-    <Page>
-      <Card>
-        <SkeletonBodyText lines={8} />
-      </Card>
-    </Page>
+    <SkeletonPage>
+      <Layout>
+        <Layout.Section>
+          <BlockStack gap="400">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
+              {[1, 2, 3].map((i) => (
+                <Card key={i}>
+                  <BlockStack gap="200">
+                    <SkeletonBodyText lines={1} />
+                    <SkeletonDisplayText size="medium" />
+                  </BlockStack>
+                </Card>
+              ))}
+            </div>
+            <Card>
+              <SkeletonBodyText lines={8} />
+            </Card>
+          </BlockStack>
+        </Layout.Section>
+      </Layout>
+    </SkeletonPage>
   );
 }
 

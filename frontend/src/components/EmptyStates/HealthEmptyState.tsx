@@ -1,4 +1,4 @@
-import { EmptyState, Card } from "@shopify/polaris";
+import { EmptyState, Card, Text } from "@shopify/polaris";
 import { useI18n } from "../../i18n";
 
 interface HealthEmptyStateProps {
@@ -20,6 +20,11 @@ export function HealthEmptyState({ onAction }: HealthEmptyStateProps) {
                 onAction,
               }
             : undefined
+        }
+        footerContent={
+          <Text as="span" variant="bodySm" tone="subdued">
+            {t.empty_health_footer}
+          </Text>
         }
       >
         <p>{t.empty_health_description}</p>

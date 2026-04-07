@@ -17,14 +17,12 @@ import {
 } from "@shopify/polaris";
 import {
   CheckCircleIcon,
-  MinusCircleIcon,
   PlayIcon,
   ClipboardIcon,
   ExternalIcon,
   SearchIcon,
 } from "@shopify/polaris-icons";
 import { useApiClient } from "./hooks/useApiClient";
-import { useI18n } from "./i18n";
 import { AnalyticsEvents } from "./lib/analytics";
 import { useAppStore } from "./stores/useAppStore";
 
@@ -71,7 +69,6 @@ interface TestResult {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
-  const { t } = useI18n();
   const api = useApiClient();
   const startTimeRef = useRef<number>(0);
   const { auth } = useAppStore();
@@ -515,7 +512,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
           </Text>
           <InlineStack gap="200" blockAlign="center">
             <Badge tone={overallProgress === 100 ? "success" : "info"}>
-              {stepStatuses.filter((s) => s === "completed").length}/3 steps
+              {`${stepStatuses.filter((s) => s === "completed").length}/3 steps`}
             </Badge>
             {currentStep < 2 && (
               <Button variant="plain" onClick={() => onComplete?.()}>
@@ -562,14 +559,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
                 }}
                 disabled={i > currentStep && stepStatuses[i] !== "completed"}
               >
-                <Text
-                  as="span"
-                  variant="bodySm"
-                  fontWeight={i === currentStep ? "bold" : "regular"}
-                  tone={stepStatuses[i] === "completed" ? "success" : i === currentStep ? undefined : "subdued"}
-                >
-                  {label}
-                </Text>
+                {label}
               </Button>
             </InlineStack>
           ))}

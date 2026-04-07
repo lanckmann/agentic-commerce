@@ -5,8 +5,9 @@ import {
   Text,
   BlockStack,
   Badge,
-  Banner,
   SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
   InlineStack,
   DataTable,
   Button,
@@ -15,6 +16,9 @@ import { useApiClient } from "../hooks/useApiClient";
 import { useI18n } from "../i18n";
 import { useAppStore } from "../stores";
 import { SchedulerEmptyState } from "../components/EmptyStates";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { categorizeError } from "../utils/errorMessages";
+import type { CategorizedError } from "../utils/errorMessages";
 
 interface ScheduledTask {
   id: string;
@@ -40,7 +44,7 @@ export function SchedulerPage() {
   const [tasks, setTasks] = useState<ScheduledTask[]>([]);
   const [stats, setStats] = useState<SchedulerStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
@@ -54,13 +58,15 @@ export function SchedulerPage() {
       ]);
 
       if (!tasksRes.ok || !statsRes.ok) {
-        throw new Error(t.error);
+        const failedStatus = !tasksRes.ok ? tasksRes.status : statsRes.status;
+        setError(categorizeError(failedStatus, "SCHEDULER", t));
+        return;
       }
 
       setTasks(tasksRes.data || []);
       setStats(statsRes.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+    } catch {
+      setError(categorizeError(0, "SCHEDULER", t));
     } finally {
       setLoading(false);
     }
@@ -90,13 +96,14 @@ export function SchedulerPage() {
         const res = await api.post(`/api/scheduler/tasks/${taskId}/run`);
 
         if (!res.ok) {
-          throw new Error("Failed to run task");
+          setError(categorizeError(res.status, "SCHEDULER_RUN", t));
+          return;
         }
 
         useAppStore.getState().addToast({ content: t.toast_task_executed, tone: "success" });
         await fetchData();
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t.error);
+      } catch {
+        setError(categorizeError(0, "SCHEDULER_RUN", t));
       } finally {
         setActionLoading(null);
       }
@@ -113,12 +120,13 @@ export function SchedulerPage() {
         });
 
         if (!res.ok) {
-          throw new Error("Failed to toggle task");
+          setError(categorizeError(res.status, "SCHEDULER_TOGGLE", t));
+          return;
         }
 
         await fetchData();
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t.error);
+      } catch {
+        setError(categorizeError(0, "SCHEDULER_TOGGLE", t));
       } finally {
         setActionLoading(null);
       }
@@ -132,13 +140,14 @@ export function SchedulerPage() {
       const res = await api.post("/api/scheduler/run-due");
 
       if (!res.ok) {
-        throw new Error("Failed to run due tasks");
+        setError(categorizeError(res.status, "SCHEDULER_RUN", t));
+        return;
       }
 
       useAppStore.getState().addToast({ content: t.toast_task_executed, tone: "success" });
       await fetchData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+    } catch {
+      setError(categorizeError(0, "SCHEDULER_RUN", t));
     } finally {
       setActionLoading(null);
     }
@@ -152,11 +161,29 @@ export function SchedulerPage() {
 
   if (loading) {
     return (
-      <Page title={t.scheduled_tasks}>
-        <Card>
-          <SkeletonBodyText />
-        </Card>
-      </Page>
+      <SkeletonPage title={t.scheduled_tasks} backAction>
+        <BlockStack gap="400">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
+            {[1, 2, 3].map((i) => (
+              <Card key={i}>
+                <BlockStack gap="200">
+                  <SkeletonBodyText lines={1} />
+                  <SkeletonDisplayText size="medium" />
+                </BlockStack>
+              </Card>
+            ))}
+          </div>
+          <Card>
+            <BlockStack gap="300">
+              <InlineStack align="space-between">
+                <SkeletonDisplayText size="small" />
+                <SkeletonBodyText lines={1} />
+              </InlineStack>
+              <SkeletonBodyText lines={6} />
+            </BlockStack>
+          </Card>
+        </BlockStack>
+      </SkeletonPage>
     );
   }
 
@@ -164,9 +191,11 @@ export function SchedulerPage() {
     <Page title={t.scheduled_tasks}>
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical">
-            <p>{error}</p>
-          </Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchData}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         {stats && (

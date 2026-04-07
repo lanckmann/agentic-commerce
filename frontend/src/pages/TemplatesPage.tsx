@@ -5,18 +5,24 @@ import {
   Text,
   BlockStack,
   Badge,
-  Banner,
   SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
   InlineStack,
   Button,
   TextField,
   Select,
   Tabs,
+  Modal,
 } from "@shopify/polaris";
 import { useApiClient } from "../hooks/useApiClient";
 import { useI18n } from "../i18n";
 import { useAppStore } from "../stores";
 import { TemplatesEmptyState } from "../components/EmptyStates";
+import { useNavigate } from "react-router-dom";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { categorizeError } from "../utils/errorMessages";
+import type { CategorizedError } from "../utils/errorMessages";
 
 interface Template {
   id: string;
@@ -36,17 +42,19 @@ interface InstalledTemplate {
 export function TemplatesPage() {
   const { t } = useI18n();
   const api = useApiClient();
+  const navigate = useNavigate();
 
   const [templates, setTemplates] = useState<Template[]>([]);
   const [installedTemplates, setInstalledTemplates] = useState<
     InstalledTemplate[]
   >([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [activeTab, setActiveTab] = useState(0);
   const [installing, setInstalling] = useState<string | null>(null);
+  const [uninstallTarget, setUninstallTarget] = useState<string | null>(null);
 
   const categories = [
     { label: t.all_categories, value: "" },
@@ -55,32 +63,34 @@ export function TemplatesPage() {
     { label: t.loyalty_templates, value: "loyalty" },
   ];
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
+  const fetchData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
 
-        const [templatesRes, installedRes] = await Promise.all([
-          api.get<Template[]>("/api/templates"),
-          api.get<InstalledTemplate[]>("/api/templates/merchant/installed"),
-        ]);
+      const [templatesRes, installedRes] = await Promise.all([
+        api.get<Template[]>("/api/templates"),
+        api.get<InstalledTemplate[]>("/api/templates/merchant/installed"),
+      ]);
 
-        if (!templatesRes.ok || !installedRes.ok) {
-          throw new Error(t.error_loading_data);
-        }
-
-        setTemplates(templatesRes.data);
-        setInstalledTemplates(installedRes.data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t.error_loading_data);
-      } finally {
-        setLoading(false);
+      if (!templatesRes.ok || !installedRes.ok) {
+        const failedStatus = !templatesRes.ok ? templatesRes.status : installedRes.status;
+        setError(categorizeError(failedStatus, "TEMPLATES", t));
+        return;
       }
-    };
 
-    fetchData();
+      setTemplates(templatesRes.data);
+      setInstalledTemplates(installedRes.data);
+    } catch {
+      setError(categorizeError(0, "TEMPLATES", t));
+    } finally {
+      setLoading(false);
+    }
   }, [api, t]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const handleInstall = useCallback(
     async (templateId: string) => {
@@ -91,15 +101,14 @@ export function TemplatesPage() {
         );
 
         if (!response.ok) {
-          throw new Error(t.error_installing_template);
+          setError(categorizeError(response.status, "TEMPLATE_INSTALL", t));
+          return;
         }
 
         setInstalledTemplates([...installedTemplates, response.data]);
         useAppStore.getState().addToast({ content: t.toast_template_installed, tone: "success" });
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : t.error_installing_template
-        );
+      } catch {
+        setError(categorizeError(0, "TEMPLATE_INSTALL", t));
       } finally {
         setInstalling(null);
       }
@@ -109,28 +118,24 @@ export function TemplatesPage() {
 
   const handleUninstall = useCallback(
     async (templateId: string) => {
-      if (!window.confirm(t.confirm_uninstall_template)) {
-        return;
-      }
-
       try {
         setInstalling(templateId);
+        setUninstallTarget(null);
         const response = await api.delete(
           `/api/templates/${templateId}/install`
         );
 
         if (!response.ok) {
-          throw new Error(t.error_uninstalling_template);
+          setError(categorizeError(response.status, "TEMPLATE_UNINSTALL", t));
+          return;
         }
 
         setInstalledTemplates(
           installedTemplates.filter((t) => t.id !== templateId)
         );
         useAppStore.getState().addToast({ content: t.toast_template_uninstalled, tone: "success" });
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : t.error_uninstalling_template
-        );
+      } catch {
+        setError(categorizeError(0, "TEMPLATE_UNINSTALL", t));
       } finally {
         setInstalling(null);
       }
@@ -221,7 +226,7 @@ export function TemplatesPage() {
                     {t.installed} {template.installed_at}
                   </Text>
                   <Button
-                    onClick={() => handleUninstall(template.id)}
+                    onClick={() => setUninstallTarget(template.id)}
                     loading={installing === template.id}
                     tone="critical"
                   >
@@ -238,21 +243,40 @@ export function TemplatesPage() {
 
   if (loading) {
     return (
-      <Page title={t.templates}>
-        <Card>
-          <SkeletonBodyText />
-        </Card>
-      </Page>
+      <SkeletonPage title={t.templates} backAction>
+        <BlockStack gap="400">
+          <Card>
+            <BlockStack gap="300">
+              <SkeletonBodyText lines={2} />
+              <SkeletonBodyText lines={2} />
+            </BlockStack>
+          </Card>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: "16px" }}>
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <Card key={i}>
+                <BlockStack gap="200">
+                  <SkeletonDisplayText size="small" />
+                  <SkeletonBodyText lines={2} />
+                  <SkeletonBodyText lines={1} />
+                  <SkeletonBodyText lines={1} />
+                </BlockStack>
+              </Card>
+            ))}
+          </div>
+        </BlockStack>
+      </SkeletonPage>
     );
   }
 
   return (
-    <Page title={t.templates}>
+    <Page title={t.templates} backAction={{ content: t.back_to_dashboard, onAction: () => navigate("/") }}>
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical">
-            <p>{error}</p>
-          </Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchData}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         <Tabs
@@ -275,6 +299,29 @@ export function TemplatesPage() {
           {activeTab === 1 && installedContent}
         </Tabs>
       </BlockStack>
+
+      <Modal
+        open={uninstallTarget !== null}
+        onClose={() => setUninstallTarget(null)}
+        title={t.uninstall_template_title}
+        primaryAction={{
+          content: t.uninstall,
+          onAction: () => uninstallTarget && handleUninstall(uninstallTarget),
+          destructive: true,
+        }}
+        secondaryActions={[
+          {
+            content: t.cancel,
+            onAction: () => setUninstallTarget(null),
+          },
+        ]}
+      >
+        <Modal.Section>
+          <Text as="p" variant="bodyMd">
+            {t.confirm_uninstall_template}
+          </Text>
+        </Modal.Section>
+      </Modal>
     </Page>
   );
 }

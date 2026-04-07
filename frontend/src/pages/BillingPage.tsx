@@ -1,12 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Page,
   Card,
   Text,
   BlockStack,
   Badge,
-  Banner,
   SkeletonBodyText,
+  SkeletonDisplayText,
+  SkeletonPage,
   Box,
   InlineStack,
   ProgressBar,
@@ -15,6 +16,9 @@ import { useApiClient } from "../hooks/useApiClient";
 import { useI18n } from "../i18n";
 import { PlanSelector } from "../PlanSelector";
 import { BillingEmptyState } from "../components/EmptyStates";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { categorizeError } from "../utils/errorMessages";
+import type { CategorizedError } from "../utils/errorMessages";
 
 interface BillingStats {
   current_plan: {
@@ -36,37 +40,68 @@ export function BillingPage() {
 
   const [stats, setStats] = useState<BillingStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CategorizedError | null>(null);
+
+  const fetchStats = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await api.get<BillingStats>("/api/dashboard/stats");
+      if (!response.ok) {
+        setError(categorizeError(response.status, "BILLING", t));
+        return;
+      }
+
+      setStats(response.data);
+    } catch {
+      setError(categorizeError(0, "BILLING", t));
+    } finally {
+      setLoading(false);
+    }
+  }, [api.get, t]);
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const response = await api.get<BillingStats>("/api/dashboard/stats");
-        if (!response.ok) {
-          throw new Error(t.error_loading_data);
-        }
-
-        setStats(response.data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t.error_loading_data);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchStats();
-  }, [api.get, t]);
+  }, [fetchStats]);
 
   if (loading) {
     return (
-      <Page title={t.billing}>
-        <Card>
-          <SkeletonBodyText />
-        </Card>
-      </Page>
+      <SkeletonPage title={t.billing} backAction>
+        <BlockStack gap="400">
+          <Card>
+            <BlockStack gap="300">
+              <InlineStack align="space-between">
+                <SkeletonDisplayText size="small" />
+                <SkeletonBodyText lines={1} />
+              </InlineStack>
+              <InlineStack gap="300">
+                <BlockStack gap="200">
+                  <SkeletonBodyText lines={1} />
+                  <SkeletonDisplayText size="medium" />
+                </BlockStack>
+                <BlockStack gap="200">
+                  <SkeletonBodyText lines={1} />
+                  <SkeletonDisplayText size="medium" />
+                </BlockStack>
+              </InlineStack>
+            </BlockStack>
+          </Card>
+          <Card>
+            <BlockStack gap="300">
+              <SkeletonDisplayText size="small" />
+              <SkeletonBodyText lines={2} />
+              <SkeletonBodyText lines={2} />
+            </BlockStack>
+          </Card>
+          <Card>
+            <BlockStack gap="300">
+              <SkeletonDisplayText size="small" />
+              <SkeletonBodyText lines={4} />
+            </BlockStack>
+          </Card>
+        </BlockStack>
+      </SkeletonPage>
     );
   }
 
@@ -84,9 +119,11 @@ export function BillingPage() {
     <Page title={t.billing}>
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical">
-            <p>{error}</p>
-          </Banner>
+          <ErrorBanner
+            error={error}
+            onRetry={fetchStats}
+            onDismiss={() => setError(null)}
+          />
         )}
 
         {stats && (

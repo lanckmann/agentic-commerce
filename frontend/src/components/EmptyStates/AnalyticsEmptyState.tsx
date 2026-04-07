@@ -19,7 +19,11 @@ export function AnalyticsEmptyState({ onAction }: AnalyticsEmptyStateProps) {
                 content: t.empty_analytics_cta,
                 onAction,
               }
-            : undefined
+            : {
+                content: t.empty_analytics_secondary_cta,
+                url: "https://docs.agenticcommerce.com/attribution",
+                external: true,
+              }
         }
       >
         <p>{t.empty_analytics_description}</p>

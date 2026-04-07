@@ -17,7 +17,6 @@ import {
   Link,
   Popover,
   Tabs,
-  Toast,
   Modal,
   DataTable,
 } from "@shopify/polaris";
@@ -32,6 +31,7 @@ import {
   ListBulletedIcon,
 } from "@shopify/polaris-icons";
 import { useApiClient } from "./hooks/useApiClient";
+import { useAppStore } from "./stores";
 import { DashboardEmptyState } from "./components/EmptyStates";
 import { ErrorBanner } from "./components/ErrorBanner";
 import { EmbedGuide } from "./components/EmbedGuide";
@@ -144,7 +144,7 @@ export function Dashboard() {
   const [helpPopover, setHelpPopover] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [selectedTab, setSelectedTab] = useState(getInitialTabIndex);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const addToast = useAppStore.getState().addToast;
   const [showOnboarding, setShowOnboarding] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get("onboarding") === "true" || params.get("billing_confirmed") === "true";
@@ -573,7 +573,7 @@ export function Dashboard() {
       )}
       <EmbedGuide
         integrationGuideUrl={HELP_URLS.integrationGuide}
-        onToast={(msg) => setToastMessage(msg)}
+        onToast={(msg) => addToast({ content: msg })}
       />
     </BlockStack>
   );
@@ -630,13 +630,9 @@ export function Dashboard() {
       <SupportButton
         supportEmail={HELP_URLS.supportEmail}
         helpCenterUrl={HELP_URLS.documentation}
-        onToast={(msg) => setToastMessage(msg)}
+        onToast={(msg) => addToast({ content: msg })}
       />
 
-      {/* Toast notifications */}
-      {toastMessage && (
-        <Toast content={toastMessage} onDismiss={() => setToastMessage(null)} duration={3000} />
-      )}
     </Page>
   );
 }

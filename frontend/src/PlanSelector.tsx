@@ -531,6 +531,7 @@ export function PlanSelector({ currentPlanSlug, onPlanChanged }: PlanSelectorPro
               : t.confirm_downgrade,
             onAction: () => executePlanChange(confirmPlan.slug),
             loading: loading === confirmPlan.slug,
+            destructive: PLANS.findIndex(p => p.slug === confirmPlan.slug) < PLANS.findIndex(p => p.slug === currentPlanSlug),
           }}
           secondaryActions={[{ content: t.cancel, onAction: () => setConfirmPlan(null) }]}
         >
