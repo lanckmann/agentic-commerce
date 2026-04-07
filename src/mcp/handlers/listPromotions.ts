@@ -21,8 +21,13 @@ export function getListActivePromotionsTool(): Tool {
       "Retrieve a list of currently active public discount codes and promotions that the AI agent can offer to the user to close a sale.",
     inputSchema: {
       type: "object",
-      properties: {},
-      required: [],
+      properties: {
+        merchant_domain: {
+          type: "string",
+          description: "The Shopify store domain (e.g., mystore.myshopify.com)",
+        },
+      },
+      required: ["merchant_domain"],
     },
   };
 }
