@@ -28,10 +28,12 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
+export type SessionServerFactory = (sessionId: string) => Server;
+
 export interface TransportManager {
   transports: Map<string, SSEServerTransport>;
-  setupSSERoute(app: Express, mcpServer: Server): void;
-  setupMessageRoute(app: Express, mcpServer: Server): void;
+  setupSSERoute(app: Express, serverFactory: SessionServerFactory): void;
+  setupMessageRoute(app: Express): void;
   startStdio(mcpServer: Server): Promise<void>;
 }
 
@@ -101,11 +103,12 @@ const mcpRateLimiter = rateLimit({
 
 export function createTransportManager(): TransportManager {
   const transports = new Map<string, SSEServerTransport>();
+  const sessionServers = new Map<string, Server>();
 
   return {
     transports,
 
-    setupSSERoute(app: Express, mcpServer: Server): void {
+    setupSSERoute(app: Express, serverFactory: SessionServerFactory): void {
       app.get("/mcp/sse", async (req: Request, res: Response) => {
         const mcpApiKey = process.env.MCP_API_KEY;
         const isProduction = process.env.NODE_ENV === "production";
@@ -200,21 +203,31 @@ export function createTransportManager(): TransportManager {
         const transport = new SSEServerTransport("/mcp/message", res);
         transports.set(sessionId, transport);
 
+        // Create a dedicated MCP Server for this session so multiple
+        // clients can connect concurrently without evicting each other.
+        const sessionServer = serverFactory(sessionId);
+        sessionServers.set(sessionId, sessionServer);
+
         const merchantDomain = rawMerchantDomains?.split(",")[0]?.trim() || process.env.SHOPIFY_STORE_DOMAIN || "unknown";
         ServerAnalyticsEvents.mcpSessionStarted(merchantDomain, sessionId, agentId);
 
         res.on("close", () => {
           transports.delete(sessionId);
+          const server = sessionServers.get(sessionId);
+          if (server) {
+            server.close().catch(() => {});
+            sessionServers.delete(sessionId);
+          }
           unbindSession(sessionId).catch((err) => {
             logger.error({ error: err, sessionId }, "[MCP] Failed to unbind session on close");
           });
         });
 
-        await mcpServer.connect(transport as unknown as Transport);
+        await sessionServer.connect(transport as unknown as Transport);
       });
     },
 
-    setupMessageRoute(app: Express, _mcpServer: Server): void {
+    setupMessageRoute(app: Express): void {
       app.post("/mcp/message", mcpRateLimiter, express.json({ limit: "1mb" }), async (req: Request, res: Response) => {
         const sessionId = req.headers["x-session-id"] as string;
 

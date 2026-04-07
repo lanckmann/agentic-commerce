@@ -13,6 +13,7 @@ import { initializeDefaultTasks } from "./services/scheduledTasksService.js";
 import { startSLOAlertLoop } from "./services/sloService.js";
 import { initializeRedisSearch } from "./services/redisSearchService.js";
 import { createDemoCatalogProvider, isDemoMode } from "./services/demoCatalogProvider.js";
+import { triggerReindexAsync } from "./services/searchReindexService.js";
 import { MCPCatalogServer } from "./mcp/mcpServer.js";
 import { CatalogDataProvider } from "./mcp/ucpMappers.js";
 
@@ -162,10 +163,17 @@ export async function runStartupSequence(
   // 5. Setup data provider
   const dataProvider = setupDataProvider(mcpServer);
 
-  // 5. Initialize scheduled tasks
+  // 5.5. Auto-reindex catalog so search is populated on deploy
+  const storeDomain = process.env.SHOPIFY_STORE_DOMAIN;
+  if (storeDomain && !isDemoMode()) {
+    logger.info({ storeDomain }, "[Startup] Triggering background catalog reindex");
+    triggerReindexAsync(storeDomain);
+  }
+
+  // 7. Initialize scheduled tasks
   await initializeScheduledTasks();
 
-  // 6. Start SLO monitoring (production only)
+  // 8. Start SLO monitoring (production only)
   startSLOMonitoring(resolvedConfig);
 
   logger.info("[Startup] Startup sequence completed successfully");

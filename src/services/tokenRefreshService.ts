@@ -72,6 +72,7 @@ export class TokenRefreshService {
   private refreshTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private pendingRefreshes = new Map<string, Promise<string>>();
   private stopped = false;
+  private grantTypeUnsupported = new Set<string>();
 
   /**
    * Fetch a new access token from Shopify's OAuth endpoint using
@@ -99,9 +100,16 @@ export class TokenRefreshService {
 
     if (!response.ok) {
       const body = await response.text().catch(() => "");
-      throw new Error(
+      const isGrantTypeError =
+        response.status === 400 &&
+        (body.includes("invalid_grant") ||
+         body.includes("unsupported_grant_type") ||
+         body.includes("client_credentials"));
+      const err = new Error(
         `Shopify OAuth token request failed: HTTP ${response.status} — ${body}`
       );
+      (err as Error & { grantTypeUnsupported?: boolean }).grantTypeUnsupported = isGrantTypeError;
+      throw err;
     }
 
     const data = (await response.json()) as ShopifyOAuthResponse;
@@ -125,6 +133,10 @@ export class TokenRefreshService {
    */
   async refreshNow(storeDomain: string): Promise<string> {
     const domain = normalizeDomain(storeDomain);
+
+    if (this.grantTypeUnsupported.has(domain)) {
+      return "";
+    }
 
     // Deduplicate concurrent refresh requests
     const pending = this.pendingRefreshes.get(domain);
@@ -213,6 +225,30 @@ export class TokenRefreshService {
 
       return newToken;
     } catch (error) {
+      // Detect permanent grant-type incompatibility (Dev Dashboard apps
+      // don't support client_credentials). Stop retrying entirely —
+      // the app continues using the static env token.
+      if ((error as Error & { grantTypeUnsupported?: boolean }).grantTypeUnsupported) {
+        this.grantTypeUnsupported.add(domain);
+        logger.info(
+          { domain },
+          "[TokenRefresh] Shopify store does not support client_credentials grant " +
+            "(Dev Dashboard app). Token refresh disabled — using static env token. " +
+            "This is expected and not an error."
+        );
+        writeAuditLog({
+          action: "token.refresh",
+          severity: "info",
+          merchantDomain: domain,
+          actor: "system",
+          actorType: "system",
+          resource: "shopify_access_token",
+          details: { reason: "client_credentials_not_supported", action: "disabled" },
+          success: true,
+        }).catch(() => {});
+        return "";
+      }
+
       // Update failure state
       const state = await tokenStateStore.get(domain);
       const failures = (state?.consecutiveFailures ?? 0) + 1;
@@ -372,6 +408,7 @@ export class TokenRefreshService {
     }
     this.refreshTimers.clear();
     this.pendingRefreshes.clear();
+    this.grantTypeUnsupported.clear();
   }
 
   /**

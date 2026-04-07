@@ -48,8 +48,8 @@ export function createServer(config: MCPServerConfig): ServerInstance {
       const app = createExpressApp();
 
       // 3. Setup MCP transport routes (SSE and message endpoints)
-      transportManager.setupSSERoute(app, mcpServer.getServer());
-      transportManager.setupMessageRoute(app, mcpServer.getServer());
+      transportManager.setupSSERoute(app, () => mcpServer.createSessionServer());
+      transportManager.setupMessageRoute(app);
 
       // 4. Setup all application routes
       setupAllRoutes(app, {

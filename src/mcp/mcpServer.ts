@@ -97,7 +97,7 @@ export class MCPCatalogServer {
       }
     );
 
-    this.setupHandlers();
+    this.setupHandlers(this.server);
   }
 
   getConfig(): MCPServerConfig {
@@ -106,6 +106,29 @@ export class MCPCatalogServer {
 
   getServer(): Server {
     return this.server;
+  }
+
+  /**
+   * Create a fresh MCP Server instance for a single SSE session.
+   * Each client gets its own Server so concurrent connections don't
+   * evict each other (SDK limitation: Server.connect replaces the
+   * previous transport).
+   */
+  createSessionServer(): Server {
+    const session = new Server(
+      {
+        name: this.config.serverName ?? "agentic-catalog-server",
+        version: this.config.serverVersion ?? "1.0.0",
+      },
+      {
+        capabilities: {
+          tools: {},
+          resources: {},
+        },
+      }
+    );
+    this.setupHandlers(session);
+    return session;
   }
 
   setDataProvider(provider: CatalogDataProvider): void {
@@ -130,8 +153,8 @@ export class MCPCatalogServer {
 
     // 2. Setup MCP transport routes (SSE and message endpoints)
     const transportManager = createTransportManager();
-    transportManager.setupSSERoute(app, this.server);
-    transportManager.setupMessageRoute(app, this.server);
+    transportManager.setupSSERoute(app, (sessionId) => this.createSessionServer());
+    transportManager.setupMessageRoute(app);
 
     // 3. Setup all application routes (health, feeds, webhooks, admin, etc.)
     setupAllRoutes(app, {
@@ -148,8 +171,8 @@ export class MCPCatalogServer {
     return this.checkoutProvider;
   }
 
-  private setupHandlers(): void {
-    onListTools(this.server, async () => ({
+  private setupHandlers(server: Server): void {
+    onListTools(server, async () => ({
       tools: [
         getSearchCatalogTool(),
         getCreateCheckoutSessionTool(),
@@ -166,7 +189,7 @@ export class MCPCatalogServer {
       ],
     }));
 
-    onCallTool(this.server, async (request: CallToolRequest) => {
+    onCallTool(server, async (request: CallToolRequest) => {
       const toolName = request.params.name;
       const start = Date.now();
 
@@ -279,7 +302,7 @@ export class MCPCatalogServer {
       }
     });
 
-    onListResources(this.server, async () => ({
+    onListResources(server, async () => ({
       resources: [
         {
           uri: "ucp://capabilities",
@@ -291,7 +314,7 @@ export class MCPCatalogServer {
       ],
     }));
 
-    onReadResource(this.server, async (request: { params: { uri: string } }) => {
+    onReadResource(server, async (request: { params: { uri: string } }) => {
       if (request.params.uri === "ucp://capabilities") {
         return {
           contents: [
