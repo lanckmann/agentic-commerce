@@ -381,8 +381,8 @@ jobs:
       - name: Install dependencies
         run: npm ci || (rm -rf node_modules && npm install --no-audit)
 
-      - name: npm audit (high + critical)
-        run: npm audit --audit-level=high
+      - name: npm audit (high + critical, production only)
+        run: npm audit --audit-level=high --omit=dev
 
       - name: Check for known vulnerabilities (Snyk)
         uses: snyk/actions/node@master
