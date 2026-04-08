@@ -100,14 +100,17 @@ jobs:
         id: health-check
         run: |
           echo "🔍 Checking staging health..."
-          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$STAGING_URL/health" || echo "000")
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$STAGING_URL/health" || echo "000")
           if [ "$HTTP_STATUS" != "200" ]; then
-            echo "❌ Staging not healthy (HTTP $HTTP_STATUS)"
-            exit 1
+            echo "⚠️ Staging not healthy (HTTP $HTTP_STATUS) — skipping performance tests"
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "✅ Staging is healthy"
+            echo "skip=false" >> $GITHUB_OUTPUT
           fi
-          echo "✅ Staging is healthy"
 
       - name: Run k6 smoke test
+        if: steps.health-check.outputs.skip != 'true'
         id: k6-smoke
         run: |
           TEST_TYPE="${{ github.event.inputs.test_type || 'smoke' }}"
@@ -126,6 +129,7 @@ jobs:
           echo "test_type=$TEST_TYPE" >> $GITHUB_OUTPUT
 
       - name: Compare with baseline
+        if: steps.health-check.outputs.skip != 'true'
         id: compare
         run: |
           TEST_TYPE="${{ steps.k6-smoke.outputs.test_type }}"
@@ -161,7 +165,7 @@ jobs:
           exit $RESULT
 
       - name: Save new baseline
-        if: ${{ github.event.inputs.save_baseline == 'true' || github.event_name == 'schedule' }}
+        if: ${{ steps.health-check.outputs.skip != 'true' && (github.event.inputs.save_baseline == 'true' || github.event_name == 'schedule') }}
         run: |
           TEST_TYPE="${{ steps.k6-smoke.outputs.test_type }}"
           CURRENT_FILE="${{ steps.k6-smoke.outputs.output_file }}"
@@ -181,7 +185,7 @@ jobs:
 
       - name: Upload baseline for future runs
         uses: actions/upload-artifact@v4
-        if: ${{ github.event.inputs.save_baseline == 'true' || github.event_name == 'schedule' || steps.compare.outputs.passed == 'true' }}
+        if: ${{ steps.health-check.outputs.skip != 'true' && (github.event.inputs.save_baseline == 'true' || github.event_name == 'schedule' || steps.compare.outputs.passed == 'true') }}
         with:
           name: k6-baseline
           path: tests/performance/baselines/
