@@ -575,17 +575,32 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
+      - name: Generate Prisma client
+        run: npx prisma generate
+
       - name: Build backend
         run: npm run build
 
       - name: Start backend server
         run: |
-          node dist/server.js &
+          node dist/server.js > /tmp/server.log 2>&1 &
+          SERVER_PID=$!
           # Wait for server to be ready
           for i in $(seq 1 30); do
+            if ! kill -0 $SERVER_PID 2>/dev/null; then
+              echo "❌ Server crashed. Logs:"
+              cat /tmp/server.log
+              exit 1
+            fi
             curl -s http://localhost:3000/health > /dev/null 2>&1 && break
             sleep 1
           done
+          if ! curl -s http://localhost:3000/health > /dev/null 2>&1; then
+            echo "❌ Server never became healthy. Logs:"
+            cat /tmp/server.log
+            exit 1
+          fi
+          echo "✅ Server is ready"
         env:
           NODE_ENV: test
           PORT: 3000
@@ -601,6 +616,7 @@ jobs:
           PII_ENCRYPTION_KEY: ${{ secrets.PII_ENCRYPTION_KEY || 'test_encryption_key_for_ci_32ch' }}
           AUDIT_HMAC_SECRET: ${{ secrets.AUDIT_HMAC_SECRET || 'test_hmac_secret_for_ci' }}
           MCP_API_KEY: ${{ secrets.MCP_API_KEY || 'test_mcp_api_key' }}
+          SHOPIFY_APP_URL: http://localhost:3000
 
       - name: Run E2E tests
         run: npm run test:e2e -- --project=chromium
