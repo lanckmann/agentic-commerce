@@ -175,7 +175,7 @@ async function createWorkers(): Promise<BullMQWorkerInstance[]> {
 // ─── Health Check Server ────────────────────────────────────────────────────
 
 const MEMORY_THRESHOLD_MB = parseInt(process.env.WORKER_MEMORY_LIMIT_MB || "450", 10);
-const QUEUE_BACKLOG_THRESHOLD = parseInt(process.env.WORKER_QUEUE_BACKLOG_THRESHOLD || "500", 10);
+const _QUEUE_BACKLOG_THRESHOLD = parseInt(process.env.WORKER_QUEUE_BACKLOG_THRESHOLD || "500", 10);
 
 function createHealthServer(): http.Server {
   const server = http.createServer(async (req, res) => {
