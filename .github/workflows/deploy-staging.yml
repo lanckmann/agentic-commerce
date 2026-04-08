@@ -30,7 +30,7 @@ concurrency:
 
 env:
   NODE_VERSION: '20'
-  RAILWAY_PROJECT_ID: ${{ secrets.RAILWAY_PROJECT_ID_STAGING }}
+  RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
   STAGING_URL: https://agentic-commerce-staging.up.railway.app
 
 jobs:
@@ -184,7 +184,7 @@ jobs:
           
           echo "✅ Deployment initiated"
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: Wait for deployment to be live
@@ -281,7 +281,7 @@ jobs:
           
           echo "✅ Rollback initiated"
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: Notify rollback

@@ -8,7 +8,7 @@
 # ── Required GitHub Secrets ───────────────────────────────────────────────
 #
 # Deployment:
-#   RAILWAY_TOKEN_STAGING     — Railway CLI token for staging environment
+#   RAILWAY_TOKEN             — Railway CLI token (shared for production + staging)
 #   RAILWAY_TOKEN             — Railway CLI token for production environment
 #   STAGING_DATABASE_URL      — PostgreSQL connection string (staging)
 #   PRODUCTION_DATABASE_URL   — PostgreSQL connection string (production)
@@ -979,14 +979,14 @@ jobs:
           echo "previous_deployment=$PREVIOUS_SHA" >> $GITHUB_OUTPUT
           echo "Pre-deploy deployment ID: ${PREVIOUS_SHA:-unknown}"
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
         continue-on-error: true
 
       - name: Deploy to Railway (staging)
         run: railway up --detach --environment staging --service ${{ vars.RAILWAY_SERVICE_ID }}
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: Post-deploy health check (5min window, auto-rollback)
@@ -1048,7 +1048,7 @@ jobs:
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 https://staging.agenticcommerce.com/health || echo "000")
           echo "Post-rollback health: HTTP $STATUS"
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: Smoke test staging
