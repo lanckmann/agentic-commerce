@@ -10,7 +10,7 @@ const inter = Inter({ subsets: ['latin'], display: 'swap' })
 export const metadata: Metadata = {
   metadataBase: new URL('https://agentic-commerce.com'),
   title: 'Agentic Commerce | Connect Your Shopify Store to AI Agents',
-  description: 'Make your products discoverable by ChatGPT, Claude, Gemini and other AI agents via MCP protocol. The future of AI-powered commerce starts here.',
+  description: 'Make your Shopify products discoverable by ChatGPT, Claude, Gemini and other AI agents via MCP protocol. Connect your catalog in minutes.',
   keywords: ['Shopify app', 'AI commerce', 'MCP protocol', 'ChatGPT shopping', 'Claude shopping', 'AI agents', 'ecommerce AI', 'product discovery'],
   authors: [{ name: 'Agentic Commerce' }],
   creator: 'Agentic Commerce',
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     url: 'https://agentic-commerce.com',
     siteName: 'Agentic Commerce',
     title: 'Agentic Commerce | Your Products, Discoverable by AI Agents',
-    description: 'Connect your Shopify store to ChatGPT, Claude, Gemini and other AI agents. Let millions of AI users discover and buy your products.',
+    description: 'Connect your Shopify catalog to ChatGPT, Claude, Gemini and other AI agents via MCP. When users ask for recommendations, your store is in the conversation.',
     images: [
       {
         url: '/og-image.png',

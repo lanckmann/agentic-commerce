@@ -26,14 +26,14 @@ export default function Hero() {
           </div>
 
           <h1 className="text-5xl md:text-7xl font-bold text-gray-900 mb-6 animate-slide-up">
-            Let AI Agents
+            Your Products,
             <br />
-            <span className="gradient-text">Sell for Your Shopify Store</span>
+            <span className="gradient-text">Discoverable by AI Agents</span>
           </h1>
 
           <p className="max-w-2xl mx-auto text-xl text-gray-600 mb-10 animate-slide-up" style={{ animationDelay: '0.1s' }}>
-            Connect your Shopify store to ChatGPT, Claude, Gemini and other AI agents. 
-            Let millions of AI users discover, compare and buy your products through natural conversations.
+            Connect your Shopify catalog to ChatGPT, Claude, Gemini and other AI assistants via the MCP protocol.
+            When users ask for product recommendations, your store is in the conversation.
           </p>
 
           <div className="animate-slide-up mb-6" style={{ animationDelay: '0.2s' }}>
@@ -43,12 +43,12 @@ export default function Hero() {
           <div className="flex items-center justify-center gap-4 animate-slide-up" style={{ animationDelay: '0.25s' }}>
             <button className="btn-secondary group" onClick={handleDemoClick}>
               <Play className="mr-2 w-5 h-5" />
-              Watch Demo
+              See How It Works
             </button>
           </div>
 
           <p className="text-sm text-gray-500 mt-8 mb-16 animate-fade-in" style={{ animationDelay: '0.3s' }}>
-            Trusted by 2,500+ Shopify merchants worldwide
+            Free plan available · No credit card required · 5-minute setup
           </p>
         </div>
 

@@ -12,12 +12,13 @@
  */
 
 import { logger } from "../utils/logger.js";
+import { PLAN_CONFIGS, type PlanSlug as SharedPlanSlug } from "../shared/pricing.js";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
-export type PlanSlug = "free" | "starter" | "growth" | "enterprise";
+export type PlanSlug = SharedPlanSlug;
 
 export interface PlanDefinition {
   slug: PlanSlug;
@@ -133,63 +134,50 @@ export interface MonthlyBillBreakdown {
 // Plan Definitions
 // ---------------------------------------------------------------------------
 
-export const PLANS: Record<PlanSlug, PlanDefinition> = {
+// Usage caps and terms are billing-specific, not shared with marketing
+const USAGE_CAPS: Record<PlanSlug, { usageCap: number; usageTerms: string }> = {
   free: {
-    slug: "free",
-    name: "Agentic Commerce Free",
-    amount: 0,
-    currencyCode: "USD",
-    interval: "EVERY_30_DAYS",
-    maxAiOrders: 10,
-    maxProducts: 25,
-    a2aEnabled: false,
-    advancedAnalytics: false,
-    prioritySupport: false,
     usageCap: 0,
-    usageTerms: "Free plan — limited to 10 AI-attributed orders and 25 products per month.",
+    usageTerms: `Free plan — limited to ${PLAN_CONFIGS.free.maxAiOrders} AI-attributed orders and ${PLAN_CONFIGS.free.maxProducts} products per month.`,
   },
   starter: {
-    slug: "starter",
-    name: "Agentic Commerce Starter",
-    amount: 9.99,
-    currencyCode: "USD",
-    interval: "EVERY_30_DAYS",
-    maxAiOrders: 100,
-    maxProducts: 200,
-    a2aEnabled: false,
-    advancedAnalytics: false,
-    prioritySupport: false,
     usageCap: 50,
-    usageTerms: "Up to 100 AI-attributed orders and 200 products per month.",
+    usageTerms: `Up to ${PLAN_CONFIGS.starter.maxAiOrders} AI-attributed orders and ${PLAN_CONFIGS.starter.maxProducts} products per month.`,
   },
   growth: {
-    slug: "growth",
-    name: "Agentic Commerce Growth",
-    amount: 23.99,
-    currencyCode: "USD",
-    interval: "EVERY_30_DAYS",
-    maxAiOrders: 500,
-    maxProducts: 1000,
-    a2aEnabled: true,
-    advancedAnalytics: true,
-    prioritySupport: false,
     usageCap: 200,
-    usageTerms: "Up to 500 AI-attributed orders, 1000 products, A2A messaging, and advanced analytics.",
+    usageTerms: `Up to ${PLAN_CONFIGS.growth.maxAiOrders} AI-attributed orders, ${PLAN_CONFIGS.growth.maxProducts} products, A2A messaging, and advanced analytics.`,
   },
   enterprise: {
-    slug: "enterprise",
-    name: "Agentic Commerce Enterprise",
-    amount: 99.99,
+    usageCap: 1000,
+    usageTerms: `Unlimited AI-attributed orders, ${PLAN_CONFIGS.enterprise.maxProducts.toLocaleString()} products, A2A messaging, advanced analytics, and priority support.`,
+  },
+};
+
+function buildPlanDefinition(slug: PlanSlug): PlanDefinition {
+  const cfg = PLAN_CONFIGS[slug];
+  const usage = USAGE_CAPS[slug];
+  return {
+    slug,
+    name: cfg.billingName,
+    amount: cfg.price,
     currencyCode: "USD",
     interval: "EVERY_30_DAYS",
-    maxAiOrders: null,
-    maxProducts: 10000,
-    a2aEnabled: true,
-    advancedAnalytics: true,
-    prioritySupport: true,
-    usageCap: 1000,
-    usageTerms: "Unlimited AI-attributed orders, 10 000 products, A2A messaging, advanced analytics, and priority support.",
-  },
+    maxAiOrders: cfg.maxAiOrders,
+    maxProducts: cfg.maxProducts,
+    a2aEnabled: cfg.a2aEnabled,
+    advancedAnalytics: cfg.advancedAnalytics,
+    prioritySupport: cfg.prioritySupport,
+    usageCap: usage.usageCap,
+    usageTerms: usage.usageTerms,
+  };
+}
+
+export const PLANS: Record<PlanSlug, PlanDefinition> = {
+  free: buildPlanDefinition("free"),
+  starter: buildPlanDefinition("starter"),
+  growth: buildPlanDefinition("growth"),
+  enterprise: buildPlanDefinition("enterprise"),
 };
 
 // ---------------------------------------------------------------------------

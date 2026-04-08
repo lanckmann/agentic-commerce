@@ -126,7 +126,7 @@ export default function EmailForm({ variant = 'hero', className = '' }: EmailFor
 
       {status === 'idle' && (
         <p className={`mt-3 text-sm text-center ${isCta ? 'text-primary-200' : 'text-gray-500'}`}>
-          Join 2,500+ merchants. No spam, unsubscribe anytime.
+          No spam, unsubscribe anytime.
         </p>
       )}
     </div>

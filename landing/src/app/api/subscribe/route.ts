@@ -109,7 +109,7 @@ function generateConfirmationEmail(confirmationUrl: string): string {
   
   <div style="background: linear-gradient(135deg, #0ea5e9 0%, #8b5cf6 100%); padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 30px;">
     <h2 style="color: white; margin: 0 0 10px 0;">Welcome aboard! 🚀</h2>
-    <p style="color: rgba(255,255,255,0.9); margin: 0;">You're one click away from joining the AI commerce revolution.</p>
+    <p style="color: rgba(255,255,255,0.9); margin: 0;">You're one click away from making your store discoverable by AI agents.</p>
   </div>
   
   <p>Thanks for signing up for early access to Agentic Commerce!</p>

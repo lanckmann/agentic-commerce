@@ -50,11 +50,6 @@ export function JsonLd() {
         priceCurrency: 'USD',
       },
     ],
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: '4.8',
-      reviewCount: '127',
-    },
     description:
       'Connect your Shopify store to AI agents like ChatGPT, Claude, and Gemini via MCP protocol. Make your products discoverable through AI-powered conversations.',
     featureList: [
@@ -62,7 +57,7 @@ export function JsonLd() {
       'Multi-AI Agent Support',
       'Real-time Product Sync',
       'Analytics Dashboard',
-      'Enterprise Security',
+      'Security First',
     ],
   }
 
@@ -75,39 +70,47 @@ export function JsonLd() {
         name: 'What is the MCP protocol?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'The Model Context Protocol (MCP) is an open standard that allows AI agents to securely access external data and tools. It enables AI assistants like ChatGPT and Claude to interact with your product catalog in real-time.',
+          text: 'The Model Context Protocol (MCP) is an open standard created by Anthropic that lets AI assistants securely access external data. It\'s how ChatGPT, Claude, and others can query your product catalog in real-time.',
         },
       },
       {
         '@type': 'Question',
-        name: 'How do AI agents find my products?',
+        name: 'How do AI agents actually find my products?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'When users ask AI assistants for product recommendations, the AI can query your MCP endpoint to search your catalog, compare products, check availability, and provide accurate information to potential customers.',
+          text: 'When a user asks an AI assistant something like "find me a waterproof backpack under $100," the AI can query your MCP endpoint to search your catalog, check availability, and show relevant results.',
         },
       },
       {
         '@type': 'Question',
-        name: 'Is my data secure?',
+        name: 'What data do you expose?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Absolutely. We only expose product data you choose to share. All connections are encrypted, and we are SOC2 compliant. AI agents cannot access customer data, order history, or any sensitive business information.',
+          text: 'Only product data you choose to share: titles, descriptions, prices, inventory. Customer data, order history, and business metrics are never exposed. All connections are encrypted.',
         },
       },
       {
         '@type': 'Question',
-        name: 'Do I need technical knowledge?',
+        name: 'Do I need technical skills?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'No coding required. Simply install our Shopify app and your products are automatically connected. We handle all the technical complexity of the MCP protocol.',
+          text: 'No. Install the Shopify app, and your catalog is connected. We handle the MCP protocol integration.',
         },
       },
       {
         '@type': 'Question',
-        name: 'Which AI agents are supported?',
+        name: 'Which AI assistants work with this?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Any AI assistant that supports the MCP protocol, including ChatGPT, Claude, Gemini, and many others. As more AI tools adopt MCP, your products automatically become discoverable to them.',
+          text: 'Any AI assistant that supports the MCP protocol. Today that includes ChatGPT, Claude, and Gemini. As more tools adopt MCP, your products become discoverable to them automatically.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Is this actually being used or just a concept?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'The product is live and functional — you can install it and test with real AI agents today. We\'re in early access and actively onboarding merchants.',
         },
       },
     ],

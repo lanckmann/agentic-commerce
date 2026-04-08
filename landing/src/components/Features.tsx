@@ -14,7 +14,7 @@ export default function Features() {
     {
       icon: Brain,
       title: 'AI Recommendations',
-      description: 'Smart product matching powered by AI. Agents understand context, preferences, and intent to recommend the perfect products.',
+      description: 'AI agents match user intent to your catalog — context, preferences, and use cases — not just keyword search.',
       highlight: 'Intelligent Matching',
       color: 'accent',
     },
@@ -34,9 +34,9 @@ export default function Features() {
     },
     {
       icon: Shield,
-      title: 'Enterprise Security',
-      description: 'SOC2 compliant infrastructure. Your data is encrypted, protected, and only shared based on your permissions.',
-      highlight: 'SOC2 Compliant',
+      title: 'Security First',
+      description: 'All connections encrypted. You control exactly which product data is exposed. Customer and business data are never shared.',
+      highlight: 'Encrypted',
       color: 'red',
     },
     {
@@ -86,10 +86,10 @@ export default function Features() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
           <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-            Powerful Features for <span className="gradient-text">AI Commerce</span>
+            What You Get with <span className="gradient-text">Agentic Commerce</span>
           </h2>
           <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-            Everything you need to make your products discoverable by AI agents
+            Everything you need to make your catalog accessible to AI assistants
           </p>
         </div>
 

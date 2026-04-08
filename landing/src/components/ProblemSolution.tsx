@@ -6,36 +6,36 @@ export default function ProblemSolution() {
   const problems = [
     {
       icon: TrendingDown,
-      title: 'Declining Organic Traffic',
-      description: 'Traditional SEO is losing ground as users shift to AI assistants for product discovery.',
+      title: 'Not in AI Results',
+      description: 'When someone asks ChatGPT for a product like yours, your store doesn\'t show up.',
     },
     {
       icon: Clock,
-      title: 'Missed Opportunities',
-      description: 'Every day, millions ask AI agents for product recommendations your store isn\'t part of.',
+      title: 'A Channel You Haven\'t Tapped',
+      description: 'You manage SEO, ads, social — but AI-assisted discovery is a growing channel most stores ignore.',
     },
     {
       icon: Users,
-      title: 'Invisible to AI',
-      description: 'Your competitors are already connecting to AI agents. You\'re being left behind.',
+      title: 'A Growing Blind Spot',
+      description: 'More people use AI assistants for product research every day. Without MCP, your catalog is invisible to them.',
     },
   ]
 
   const solutions = [
     {
       icon: Bot,
-      title: 'AI-First Discovery',
-      description: 'Your products appear when AI agents recommend solutions to user problems.',
+      title: 'AI-Accessible Catalog',
+      description: 'Your products appear when AI agents search for recommendations matching user needs.',
     },
     {
       icon: Zap,
-      title: 'Instant Integration',
-      description: 'One-click setup via MCP protocol. No technical expertise required.',
+      title: 'One-Click Setup',
+      description: 'Install the app. Your Shopify catalog is automatically exposed via the MCP protocol.',
     },
     {
       icon: TrendingUp,
-      title: 'New Revenue Channel',
-      description: 'Tap into the fastest-growing shopping channel powered by AI conversations.',
+      title: 'Early Mover Advantage',
+      description: 'Most stores aren\'t connected to AI agents yet. You can be.',
     },
   ]
 
@@ -44,11 +44,11 @@ export default function ProblemSolution() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
           <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-            The Future of E-commerce is <span className="gradient-text">AI-Powered</span>
+            Your Store Isn&apos;t in AI Conversations — <span className="gradient-text">Yet</span>
           </h2>
           <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-            By 2025, 70% of consumers will use AI assistants for product discovery. 
-            Is your store ready?
+            More people ask AI assistants for product recommendations every day.
+            If your catalog isn&apos;t connected, you&apos;re invisible to them.
           </p>
         </div>
 
@@ -61,7 +61,7 @@ export default function ProblemSolution() {
               </div>
               <h3 className="text-2xl font-bold text-gray-900">The Problem</h3>
             </div>
-            
+
             <div className="space-y-6">
               {problems.map((problem, index) => (
                 <div key={index} className="flex items-start space-x-4">
@@ -85,7 +85,7 @@ export default function ProblemSolution() {
               </div>
               <h3 className="text-2xl font-bold text-gray-900">The Solution</h3>
             </div>
-            
+
             <div className="space-y-6">
               {solutions.map((solution, index) => (
                 <div key={index} className="flex items-start space-x-4">
@@ -100,21 +100,6 @@ export default function ProblemSolution() {
               ))}
             </div>
           </div>
-        </div>
-
-        {/* Stats */}
-        <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-8">
-          {[
-            { value: '70%', label: 'Consumers using AI for shopping by 2025' },
-            { value: '3.5B+', label: 'AI assistant users worldwide' },
-            { value: '45%', label: 'Higher conversion from AI recommendations' },
-            { value: '24/7', label: 'Your store selling through AI agents' },
-          ].map((stat, index) => (
-            <div key={index} className="text-center">
-              <div className="text-3xl md:text-4xl font-bold gradient-text mb-2">{stat.value}</div>
-              <div className="text-sm text-gray-600">{stat.label}</div>
-            </div>
-          ))}
         </div>
       </div>
     </section>

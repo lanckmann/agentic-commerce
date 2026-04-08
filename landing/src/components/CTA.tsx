@@ -14,15 +14,14 @@ export default function CTA() {
       <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <div className="inline-flex items-center space-x-2 bg-white/10 backdrop-blur-sm border border-white/20 rounded-full px-4 py-2 mb-8">
           <Sparkles className="w-4 h-4 text-yellow-300" />
-          <span className="text-sm font-medium text-white">Join the AI Commerce Revolution</span>
+          <span className="text-sm font-medium text-white">Early Access Open</span>
         </div>
 
         <h2 className="text-4xl md:text-5xl font-bold text-white mb-6">
-          Ready to Let AI Agents Sell for You?
+          Get Your Store in Front of AI Agents
         </h2>
         <p className="text-xl text-primary-100 mb-10 max-w-2xl mx-auto">
-          Be among the first merchants to tap into AI-powered commerce. 
-          Get early access and exclusive launch pricing.
+          Free plan. No credit card. Set up in under 5 minutes.
         </p>
 
         <div className="max-w-lg mx-auto">
@@ -32,7 +31,7 @@ export default function CTA() {
         <div className="mt-10 flex flex-wrap items-center justify-center gap-6 text-primary-200 text-sm">
           <div className="flex items-center space-x-2">
             <Rocket className="w-4 h-4" />
-            <span>Launch Q2 2025</span>
+            <span>Early Access</span>
           </div>
           <div className="w-1 h-1 rounded-full bg-primary-300" />
           <span>Free plan available</span>
