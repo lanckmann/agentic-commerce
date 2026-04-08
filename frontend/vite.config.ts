@@ -25,11 +25,17 @@ export default defineConfig(({ mode }) => ({
     // Chunk splitting strategy
     rollupOptions: {
       output: {
-        manualChunks: {
-          // Vendor chunks for better caching
-          "vendor-react": ["react", "react-dom", "react-router-dom"],
-          "vendor-polaris": ["@shopify/polaris"],
-          "vendor-utils": ["zustand"],
+        // Vite 8 / Rolldown requires manualChunks as a function
+        manualChunks(id: string) {
+          if (id.includes("node_modules/react-dom") || id.includes("node_modules/react/") || id.includes("node_modules/react-router")) {
+            return "vendor-react";
+          }
+          if (id.includes("node_modules/@shopify/polaris")) {
+            return "vendor-polaris";
+          }
+          if (id.includes("node_modules/zustand")) {
+            return "vendor-utils";
+          }
         },
       },
     },

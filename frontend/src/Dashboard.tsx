@@ -43,6 +43,7 @@ import { categorizeError } from "./utils/errorMessages";
 import type { CategorizedError } from "./utils/errorMessages";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useDashboardLayout, type WidgetId } from "./hooks/useDashboardLayout";
+import { HealthBadge } from "./components/HealthBadge";
 import dashboardStyles from "./Dashboard.module.css";
 
 // Lazy-loaded heavy tab components
@@ -244,7 +245,7 @@ export function Dashboard() {
 
   if (loading) {
     return (
-      <Page title={t.dashboard_title}>
+      <Page title={t.dashboard_title} titleMetadata={<HealthBadge />}>
         <Grid>
           <Grid.Cell columnSpan={{ xs: 6, sm: 6, md: 6, lg: 6, xl: 6 }}>
             <Card><SkeletonBodyText lines={6} /></Card>
@@ -256,7 +257,7 @@ export function Dashboard() {
 
   if (error) {
     return (
-      <Page title={t.dashboard_title}>
+      <Page title={t.dashboard_title} titleMetadata={<HealthBadge />}>
         <Grid>
           <Grid.Cell columnSpan={{ xs: 6, sm: 6, md: 6, lg: 6, xl: 6 }}>
             <ErrorBanner
@@ -279,7 +280,7 @@ export function Dashboard() {
   // Show empty state with onboarding checklist if no AI data
   if (showEmptyState && !showOnboarding) {
     return (
-      <Page title={t.dashboard_title}>
+      <Page title={t.dashboard_title} titleMetadata={<HealthBadge />}>
         <DashboardEmptyState
           onStartSetup={() => {
             setShowEmptyState(false);
@@ -583,6 +584,7 @@ export function Dashboard() {
   return (
     <Page
       title={t.dashboard_title}
+      titleMetadata={<HealthBadge />}
       primaryAction={<Button onClick={fetchStats} loading={loading} accessibilityLabel={t.refresh}>{t.refresh}</Button>}
     >
       <BlockStack gap="500">
