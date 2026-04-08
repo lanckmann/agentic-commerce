@@ -144,22 +144,33 @@ export function validateShopParam(req: Request, res: Response, next: NextFunctio
 }
 
 /**
+ * Parse admin keys from env. Supports key rotation via comma-separated values:
+ *   ADMIN_API_KEY="new-key,old-key"
+ * During rotation, both keys are accepted. Remove the old key after rollout.
+ */
+function getAdminKeys(): string[] {
+  const raw = process.env.ADMIN_API_KEY || "";
+  return raw.split(",").map((k) => k.trim()).filter((k) => k.length > 0);
+}
+
+/**
  * Middleware for admin-only routes (health, scheduler, webhook queue).
  * In production, requires an admin API key.
+ * Supports key rotation via comma-separated ADMIN_API_KEY.
  * In dev, allows through.
  */
 export function requireAdminAuth(req: Request, res: Response, next: NextFunction): void {
   if (process.env.NODE_ENV === "production") {
     const adminKey = req.headers["x-admin-api-key"] as string;
-    const expectedKey = process.env.ADMIN_API_KEY;
+    const validKeys = getAdminKeys();
 
-    if (!expectedKey) {
+    if (validKeys.length === 0) {
       logger.error("[Auth] ADMIN_API_KEY not configured in production");
       res.status(503).json({ error: "Admin authentication not configured" });
       return;
     }
 
-    if (!adminKey || !timingSafeEqual(adminKey, expectedKey)) {
+    if (!adminKey || !validKeys.some((expected) => timingSafeEqual(adminKey, expected))) {
       logger.warn({ path: req.path, ip: req.ip }, "[Auth] Blocked admin request — invalid API key");
       res.status(401).json({ error: "Unauthorized", message: "Valid X-Admin-Api-Key header required" });
       return;

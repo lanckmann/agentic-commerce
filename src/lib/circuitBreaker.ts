@@ -39,6 +39,15 @@ export class CircuitOpenError extends Error {
   }
 }
 
+/**
+ * Optional Redis-backed state sync interface.
+ * When provided, circuit state is persisted to Redis so all instances share it.
+ */
+export interface CircuitBreakerStateStore {
+  getState(name: string): Promise<{ state: CircuitBreakerState; lastFailureTime: number | null; consecutiveFailures: number } | null>;
+  setState(name: string, data: { state: CircuitBreakerState; lastFailureTime: number | null; consecutiveFailures: number }, ttlSeconds: number): Promise<void>;
+}
+
 export class CircuitBreaker {
   private config: CircuitBreakerConfig;
   private state: CircuitBreakerState = CircuitBreakerState.CLOSED;
@@ -48,9 +57,42 @@ export class CircuitBreaker {
   private totalCalls: number = 0;
   private successCalls: number = 0;
   private failureCalls: number = 0;
+  private stateStore: CircuitBreakerStateStore | null = null;
+  private name: string;
 
-  constructor(config: CircuitBreakerConfig) {
+  constructor(config: CircuitBreakerConfig, name = "default", stateStore?: CircuitBreakerStateStore) {
     this.config = config;
+    this.name = name;
+    this.stateStore = stateStore || null;
+  }
+
+  /** Sync state from Redis (call on startup or periodically). */
+  async syncFromStore(): Promise<void> {
+    if (!this.stateStore) return;
+    try {
+      const persisted = await this.stateStore.getState(this.name);
+      if (persisted) {
+        this.state = persisted.state;
+        this.lastFailureTime = persisted.lastFailureTime;
+        this.consecutiveFailures = persisted.consecutiveFailures;
+      }
+    } catch {
+      // Non-critical — fall back to local state
+    }
+  }
+
+  private async persistState(): Promise<void> {
+    if (!this.stateStore) return;
+    try {
+      const ttl = Math.ceil(this.config.resetTimeoutMs / 1000) * 3; // 3x reset timeout
+      await this.stateStore.setState(this.name, {
+        state: this.state,
+        lastFailureTime: this.lastFailureTime,
+        consecutiveFailures: this.consecutiveFailures,
+      }, ttl);
+    } catch {
+      // Non-critical
+    }
   }
 
   async execute<T>(fn: () => Promise<T>): Promise<T> {
@@ -98,23 +140,31 @@ export class CircuitBreaker {
 
     if (this.state === CircuitBreakerState.HALF_OPEN) {
       this.state = CircuitBreakerState.CLOSED;
+      this.persistState().catch(() => {});
     }
   }
 
   private onFailure(): void {
     this.consecutiveFailures++;
     this.lastFailureTime = Date.now();
+    let stateChanged = false;
 
     if (this.state === CircuitBreakerState.HALF_OPEN) {
       this.halfOpenAttempts++;
       if (this.halfOpenAttempts >= this.config.halfOpenMaxAttempts) {
         this.state = CircuitBreakerState.OPEN;
+        stateChanged = true;
       }
     } else if (
       this.state === CircuitBreakerState.CLOSED &&
       this.consecutiveFailures >= this.config.failureThreshold
     ) {
       this.state = CircuitBreakerState.OPEN;
+      stateChanged = true;
+    }
+
+    if (stateChanged) {
+      this.persistState().catch(() => {});
     }
   }
 

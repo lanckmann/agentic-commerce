@@ -40,6 +40,7 @@ const DEFAULT_GLOBAL_TIMEOUT = 60_000;
 export class GracefulShutdown {
   private state: ShutdownState = "running";
   private httpServer: Server | null = null;
+  private readonly activeConnections = new Set<import("net").Socket>();
   private resources: ShutdownableResource[] = [];
   private readonly httpTimeout: number;
   private readonly globalTimeout: number;
@@ -70,9 +71,14 @@ export class GracefulShutdown {
 
   /**
    * Register the HTTP server for graceful shutdown.
+   * Starts tracking connections immediately so none are missed.
    */
   registerHttpServer(server: Server): void {
     this.httpServer = server;
+    server.on("connection", (socket) => {
+      this.activeConnections.add(socket);
+      socket.on("close", () => this.activeConnections.delete(socket));
+    });
   }
 
   /**
@@ -174,22 +180,21 @@ export class GracefulShutdown {
     }
 
     return new Promise<void>((resolve, reject) => {
-      this.log("info", "Stopping HTTP server (no new connections)");
-
-      // Track active connections
-      const connections = new Set<import("net").Socket>();
-      
-      this.httpServer!.on("connection", (socket) => {
-        connections.add(socket);
-        socket.on("close", () => connections.delete(socket));
+      this.log("info", "Stopping HTTP server (no new connections)", {
+        activeConnections: this.activeConnections.size,
       });
 
       // Setup timeout for pending requests
       const timeoutId = setTimeout(() => {
         this.log("warn", "HTTP timeout reached, destroying remaining connections", {
-          activeConnections: connections.size,
+          activeConnections: this.activeConnections.size,
         });
-        connections.forEach((socket) => socket.destroy());
+        // Use Node 18.2+ closeAllConnections if available, else destroy tracked sockets
+        if (typeof this.httpServer!.closeAllConnections === "function") {
+          this.httpServer!.closeAllConnections();
+        } else {
+          this.activeConnections.forEach((socket) => socket.destroy());
+        }
         resolve();
       }, this.httpTimeout);
 
@@ -197,7 +202,6 @@ export class GracefulShutdown {
       this.httpServer!.close((err) => {
         clearTimeout(timeoutId);
         if (err) {
-          // ECONNREFUSED or similar is okay - server wasn't listening
           if ((err as NodeJS.ErrnoException).code === "ERR_SERVER_NOT_RUNNING") {
             this.log("debug", "HTTP server was not running");
             resolve();

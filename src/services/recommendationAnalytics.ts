@@ -156,15 +156,30 @@ function dateRange(days: number): string[] {
   return dates;
 }
 
+// ─── Per-Agent Rate Limiting for Score Updates ────────────────────────────
+
+const MAX_AGENT_SHOWN_EVENTS_PER_DAY = 500;
+const agentShownCountStore = new RedisStore<number>("analytics:reco:agent-shown-cap", 86400);
+
 // ─── Event Recording ──────────────────────────────────────────────────────
 
 /**
  * Record a "recommendation_shown" event.
  * Called after search_catalog returns products to an AI agent.
+ * Per-agent daily cap prevents a single agent from inflating shown counts.
  */
 export async function recordRecommendationShown(event: RecoShownEvent): Promise<void> {
   const day = event.timestamp.slice(0, 10);
   try {
+    // Cap per-agent influence: skip score update if agent exceeded daily limit
+    const agentKey = `${event.agentId}:${day}`;
+    const agentCount = (await agentShownCountStore.get(agentKey)) || 0;
+    if (agentCount >= MAX_AGENT_SHOWN_EVENTS_PER_DAY) {
+      logger.debug({ agent: event.agentId, day }, "[RecoAnalytics] Agent daily shown cap reached, skipping score update");
+      return;
+    }
+    await agentShownCountStore.set(agentKey, agentCount + 1);
+
     const existing = (await shownStore.get(day)) || {};
     for (const pid of event.productIds) {
       existing[pid] = (existing[pid] || 0) + 1;

@@ -101,9 +101,43 @@ const mcpRateLimiter = rateLimit({
 
 // ─── Transport Manager Factory ────────────────────────────────────────────
 
+// ─── Session Limits ──────────────────────────────────────────────────────
+
+const SESSION_TTL_MS = 30 * 60 * 1000;        // 30 minutes
+const MAX_SESSIONS = 10_000;
+const REAPER_INTERVAL_MS = 60 * 1000;          // sweep every 60 s
+
+interface SessionEntry {
+  transport: SSEServerTransport;
+  server: Server;
+  lastActivity: number;
+}
+
 export function createTransportManager(): TransportManager {
+  const sessions = new Map<string, SessionEntry>();
+  // Public view for interface compat — derived from internal sessions map.
   const transports = new Map<string, SSEServerTransport>();
-  const sessionServers = new Map<string, Server>();
+
+  // ── Stale session reaper ────────────────────────────────────────────────
+  const reaperTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [id, entry] of sessions) {
+      if (now - entry.lastActivity > SESSION_TTL_MS) {
+        evictSession(id, entry, "ttl");
+      }
+    }
+  }, REAPER_INTERVAL_MS);
+  reaperTimer.unref();           // don't keep the process alive
+
+  function evictSession(id: string, entry: SessionEntry, reason: string): void {
+    sessions.delete(id);
+    transports.delete(id);
+    entry.server.close().catch(() => {});
+    unbindSession(id).catch((err) => {
+      logger.error({ error: err, sessionId: id }, "[MCP] Failed to unbind session on eviction");
+    });
+    logger.info({ sessionId: id, reason }, "[MCP] Session evicted");
+  }
 
   return {
     transports,
@@ -164,16 +198,17 @@ export function createTransportManager(): TransportManager {
           for (const domain of requestedDomains) {
             const record = await getMerchantRecord(domain);
             if (!record || !record.enabled) {
+              // Generic error to prevent domain enumeration
               res.status(403).json({
-                error: `Merchant '${domain}' is not registered or is disabled`,
-                code: "MERCHANT_NOT_FOUND",
+                error: "Access denied",
+                code: "ACCESS_DENIED",
               });
               return;
             }
             if (record.authorizedAgentIds.length > 0 && !record.authorizedAgentIds.includes(agentId)) {
               res.status(403).json({
-                error: `Agent '${agentId}' is not authorized for merchant '${domain}'`,
-                code: "AGENT_NOT_AUTHORIZED",
+                error: "Access denied",
+                code: "ACCESS_DENIED",
               });
               return;
             }
@@ -200,27 +235,28 @@ export function createTransportManager(): TransportManager {
         res.setHeader("Connection", "keep-alive");
         res.setHeader("X-Session-Id", sessionId);
 
-        const transport = new SSEServerTransport("/mcp/message", res);
-        transports.set(sessionId, transport);
+        // Enforce max sessions — evict oldest if at capacity
+        if (sessions.size >= MAX_SESSIONS) {
+          const oldestId = sessions.keys().next().value!;
+          const oldestEntry = sessions.get(oldestId)!;
+          evictSession(oldestId, oldestEntry, "max_sessions");
+        }
 
-        // Create a dedicated MCP Server for this session so multiple
-        // clients can connect concurrently without evicting each other.
+        const transport = new SSEServerTransport("/mcp/message", res);
         const sessionServer = serverFactory(sessionId);
-        sessionServers.set(sessionId, sessionServer);
+
+        const entry: SessionEntry = { transport, server: sessionServer, lastActivity: Date.now() };
+        sessions.set(sessionId, entry);
+        transports.set(sessionId, transport);
 
         const merchantDomain = rawMerchantDomains?.split(",")[0]?.trim() || process.env.SHOPIFY_STORE_DOMAIN || "unknown";
         ServerAnalyticsEvents.mcpSessionStarted(merchantDomain, sessionId, agentId);
 
         res.on("close", () => {
-          transports.delete(sessionId);
-          const server = sessionServers.get(sessionId);
-          if (server) {
-            server.close().catch(() => {});
-            sessionServers.delete(sessionId);
+          const existing = sessions.get(sessionId);
+          if (existing) {
+            evictSession(sessionId, existing, "client_close");
           }
-          unbindSession(sessionId).catch((err) => {
-            logger.error({ error: err, sessionId }, "[MCP] Failed to unbind session on close");
-          });
         });
 
         await sessionServer.connect(transport as unknown as Transport);
@@ -228,7 +264,7 @@ export function createTransportManager(): TransportManager {
     },
 
     setupMessageRoute(app: Express): void {
-      app.post("/mcp/message", mcpRateLimiter, express.json({ limit: "1mb" }), async (req: Request, res: Response) => {
+      app.post("/mcp/message", mcpRateLimiter, express.json({ limit: "256kb" }), async (req: Request, res: Response) => {
         const sessionId = req.headers["x-session-id"] as string;
 
         if (!sessionId) {
@@ -236,16 +272,26 @@ export function createTransportManager(): TransportManager {
           return;
         }
 
-        const transport = transports.get(sessionId);
+        const sessionEntry = sessions.get(sessionId);
 
-        if (!transport) {
+        if (!sessionEntry) {
           res.status(404).json({ error: "Session not found" });
           return;
         }
 
+        sessionEntry.lastActivity = Date.now();
+        const transport = sessionEntry.transport;
+
         const authError = await authorizeMerchantForMessage(sessionId, req.body);
         if (authError) {
           res.status(403).json(authError);
+          return;
+        }
+
+        // Backpressure: reject if the SSE client's write buffer is backed up
+        const sseRes = (transport as unknown as { _res?: ServerResponse })._res;
+        if (sseRes && sseRes.writableLength > 1024 * 1024) {
+          res.status(503).json({ error: "Client write buffer full — slow consumer" });
           return;
         }
 

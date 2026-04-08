@@ -21,6 +21,10 @@ import { trackAiOrder, recordFirstAiOrder } from "../../services/analyticsServic
 import { sendFirstAiOrderEmail } from "../../services/emailService.js";
 import { recordRecommendationConverted } from "../../services/recommendationAnalytics.js";
 import { ServerAnalyticsEvents } from "../../lib/analytics.js";
+import { getCachedMerchantPlan } from "../../webhooks/billingWebhook.js";
+import { getPlan } from "../../billing/hybridBillingService.js";
+import { getCurrentBillingPeriod } from "../../database/repositories/billingRepository.js";
+import { logger } from "../../utils/logger.js";
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getCompleteCheckoutTool(): Tool {
@@ -68,6 +72,26 @@ export async function handleCompleteCheckout(
 
   if (!checkoutProvider) {
     return makeError("Checkout provider not configured");
+  }
+
+  // ── Plan limit enforcement ──────────────────────────────────────
+  try {
+    const planSlug = await getCachedMerchantPlan(input.merchant_domain);
+    const plan = getPlan(planSlug);
+    if (plan.maxAiOrders !== null) {
+      const billing = await getCurrentBillingPeriod(input.merchant_domain);
+      const currentCount = billing?.aiOrderCount ?? 0;
+      if (currentCount >= plan.maxAiOrders) {
+        return makeError(
+          `Monthly AI order limit reached (${currentCount}/${plan.maxAiOrders}). ` +
+          `Upgrade from the ${plan.name} plan to continue.`,
+          { code: "PLAN_LIMIT_REACHED", currentCount, limit: plan.maxAiOrders, plan: planSlug }
+        );
+      }
+    }
+  } catch (err) {
+    // Non-blocking: if billing check fails, log and allow the checkout
+    logger.warn({ error: err, merchant: input.merchant_domain }, "[Checkout] Plan limit check failed, allowing checkout");
   }
 
   const toolStartTime = Date.now();

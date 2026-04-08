@@ -1,6 +1,7 @@
 import { Product, ProductVariant } from "../types/shopify.types.js";
 import { feedCacheStore, semanticIndexStore, TTL } from "../cache/redisClient.js";
 import { AgenticDescription, ProductFacts, ReturnPolicy } from "../types/semantic.types.js";
+import { logger } from "../utils/logger.js";
 
 const UTM_PARAMS = {
   utm_source: "ai_agent",
@@ -337,7 +338,7 @@ export async function generateFeedAsync(
     await setCachedFeed(cacheKey, feed);
     lastBackgroundGeneration = feed;
   } catch (error) {
-    console.error("[FeedGenerator] Background generation failed:", error);
+    logger.error({ error }, "[FeedGenerator] Background generation failed");
   } finally {
     backgroundGenerationInProgress = false;
   }

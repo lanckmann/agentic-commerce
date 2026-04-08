@@ -32,14 +32,7 @@ const DEFAULT_CONFIG: RedisConfig = {
 
 let redisClient: RedisClient | null = null;
 
-export function getRedisClient(config: Partial<RedisConfig> = {}): RedisClient {
-  if (redisClient) {
-    return redisClient;
-  }
-
-  const finalConfig = { ...DEFAULT_CONFIG, ...config };
-
-  // MEDIUM-4: Prefer REDIS_URL for cloud providers (Upstash, etc.) which handles TLS automatically
+function _buildRedisClient(finalConfig: RedisConfig): RedisClient {
   const redisUrl = process.env.REDIS_URL;
   const connectionOptions = redisUrl
     ? {
@@ -55,29 +48,22 @@ export function getRedisClient(config: Partial<RedisConfig> = {}): RedisClient {
         tls: finalConfig.tls ? {} : undefined,
       };
 
+  const sharedOpts = {
+    retryStrategy: (times: number) => {
+      if (times > 5) {
+        process.stderr.write(`[Redis] Failed to connect after ${times} attempts\n`);
+        return null;
+      }
+      return Math.min(times * 200, 2000);
+    },
+    maxRetriesPerRequest: 3,
+    enableReadyCheck: true,
+    lazyConnect: true,
+  };
+
   const client = redisUrl
-    ? new RedisConstructor(redisUrl, {
-        ...connectionOptions,
-        retryStrategy: (times: number) => {
-          if (times > 3) {
-            process.stderr.write(`[Redis] Failed to connect after ${times} attempts\n`);
-            return null;
-          }
-          return Math.min(times * 200, 2000);
-        },
-        lazyConnect: true,
-      })
-    : new RedisConstructor({
-        ...connectionOptions,
-        retryStrategy: (times: number) => {
-          if (times > 3) {
-            process.stderr.write(`[Redis] Failed to connect after ${times} attempts\n`);
-            return null;
-          }
-          return Math.min(times * 200, 2000);
-        },
-        lazyConnect: true,
-      });
+    ? new RedisConstructor(redisUrl, { ...connectionOptions, ...sharedOpts })
+    : new RedisConstructor({ ...connectionOptions, ...sharedOpts });
 
   client.on("error", (err: Error) => {
     process.stderr.write(`[Redis] Connection error: ${err.message}\n`);
@@ -87,8 +73,24 @@ export function getRedisClient(config: Partial<RedisConfig> = {}): RedisClient {
     process.stdout.write("[Redis] Connected successfully\n");
   });
 
-  redisClient = client;
   return client;
+}
+
+/**
+ * Create a NEW Redis connection (not cached). Used by RedisManager to
+ * create dedicated per-domain connections.
+ */
+export function createRedisConnection(config: Partial<RedisConfig> = {}): RedisClient {
+  return _buildRedisClient({ ...DEFAULT_CONFIG, ...config });
+}
+
+export function getRedisClient(config: Partial<RedisConfig> = {}): RedisClient {
+  if (redisClient) {
+    return redisClient;
+  }
+
+  redisClient = _buildRedisClient({ ...DEFAULT_CONFIG, ...config });
+  return redisClient;
 }
 
 export async function closeRedisConnection(): Promise<void> {

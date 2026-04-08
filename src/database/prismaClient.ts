@@ -18,6 +18,16 @@ const SLOW_QUERY_THRESHOLD_MS = parseInt(process.env.PRISMA_SLOW_QUERY_MS || "10
 const ENABLE_QUERY_LOGGING = process.env.PRISMA_LOG_QUERIES === "true";
 
 const prismaClientSingleton = (): PrismaClient => {
+  // Ensure connection pool is explicitly sized to prevent exhausting
+  // PostgreSQL connections in multi-instance deployments.
+  // Appends ?connection_limit=N if not already present in DATABASE_URL.
+  const dbUrl = process.env.DATABASE_URL || "";
+  const POOL_SIZE = parseInt(process.env.PRISMA_CONNECTION_LIMIT || "10", 10);
+  if (dbUrl && !dbUrl.includes("connection_limit")) {
+    const separator = dbUrl.includes("?") ? "&" : "?";
+    process.env.DATABASE_URL = `${dbUrl}${separator}connection_limit=${POOL_SIZE}`;
+  }
+
   const client = new PrismaClient({
     log: [
       { level: "query", emit: "event" },

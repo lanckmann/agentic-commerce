@@ -6,8 +6,9 @@
 import { Express, Request, Response } from "express";
 import express from "express";
 
-import { requireMerchantAuth } from "../middleware/merchantAuth.js";
+import { requireMerchantAuth, requireAdminAuth } from "../middleware/merchantAuth.js";
 import { getMerchantShop } from "../types/express.types.js";
+import rateLimit from "express-rate-limit";
 import { validate } from "../schemas/api.schemas.js";
 import {
   NotificationQuerySchema,
@@ -49,6 +50,15 @@ import { recordDashboardLatency } from "../services/sloService.js";
 
 // ─── Setup Dashboard Routes ──────────────────────────────────────────────
 
+// Rate limiter for write endpoints (exports, notifications, keys)
+const writeRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: { error: "Too many requests, please try again later" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 export function setupDashboardRoutes(app: Express): void {
   // SLI 4 — Track dashboard API latency for all /api/ routes in this module
   app.use("/api", (req: Request, res: Response, next) => {
@@ -63,7 +73,7 @@ export function setupDashboardRoutes(app: Express): void {
   app.get("/api/notifications", requireMerchantAuth, validate({ query: NotificationQuerySchema }), async (req: Request, res: Response) => {
     try {
       const shop = getMerchantShop(res)!;
-      const limit = parseInt(req.query.limit as string) || 20;
+      const limit = Math.max(1, Math.min(parseInt(req.query.limit as string) || 20, 250));
       const unreadOnly = req.query.unread_only === "true";
 
       const notifications = await getNotifications(shop, { limit, unreadOnly });
@@ -75,7 +85,7 @@ export function setupDashboardRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/notifications/mark-read", requireMerchantAuth, express.json({ limit: "100kb" }), validate({ body: MarkReadSchema }), async (req: Request, res: Response) => {
+  app.post("/api/notifications/mark-read", requireMerchantAuth, writeRateLimiter, express.json({ limit: "100kb" }), validate({ body: MarkReadSchema }), async (req: Request, res: Response) => {
     try {
       const shop = getMerchantShop(res)!;
       const ids: string[] = req.body.notification_ids;
@@ -87,7 +97,7 @@ export function setupDashboardRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/notifications/mark-all-read", requireMerchantAuth, async (req: Request, res: Response) => {
+  app.post("/api/notifications/mark-all-read", requireMerchantAuth, writeRateLimiter, async (req: Request, res: Response) => {
     try {
       const shop = getMerchantShop(res)!;
       const marked = await markAllAsRead(shop);
@@ -102,7 +112,7 @@ export function setupDashboardRoutes(app: Express): void {
   app.get("/api/analytics/funnel", requireMerchantAuth, validate({ query: AnalyticsFunnelQuerySchema }), async (req: Request, res: Response) => {
     try {
       const shop = getMerchantShop(res)!;
-      const days = parseInt(req.query.days as string) || 30;
+      const days = Math.max(1, Math.min(parseInt(req.query.days as string) || 30, 365));
 
       const summary = await getFunnelSummary(shop, days);
       res.json(summary);
@@ -117,7 +127,7 @@ export function setupDashboardRoutes(app: Express): void {
   app.get("/api/a2a/inbox", requireMerchantAuth, validate({ query: A2AInboxQuerySchema }), async (req: Request, res: Response) => {
     try {
       const shop = getMerchantShop(res)!;
-      const limit = parseInt(req.query.limit as string) || 50;
+      const limit = Math.max(1, Math.min(parseInt(req.query.limit as string) || 50, 250));
       const intent = req.query.intent as string | undefined;
       const agentId = req.query.agent_id as string | undefined;
 
@@ -143,7 +153,7 @@ export function setupDashboardRoutes(app: Express): void {
 
   // ─── Developer API (Public Key Management) ────────────────────────────
 
-  app.post("/api/developer/keys", requireMerchantAuth, express.json({ limit: "100kb" }), validate({ body: CreateApiKeySchema }), async (req: Request, res: Response) => {
+  app.post("/api/developer/keys", requireMerchantAuth, writeRateLimiter, express.json({ limit: "100kb" }), validate({ body: CreateApiKeySchema }), async (req: Request, res: Response) => {
     try {
       const shop = getMerchantShop(res)!;
       const { name, scopes } = req.body;
@@ -253,7 +263,6 @@ export function setupDashboardRoutes(app: Express): void {
           };
         }),
         total: products.length,
-        merchant: validation.key.merchantDomain,
       });
     } catch (_error) {
       res.status(500).json({ error: "Failed to fetch catalog" });
@@ -272,7 +281,7 @@ export function setupDashboardRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/exports", requireMerchantAuth, express.json({ limit: "100kb" }), validate({ body: CreateExportSchema }), async (req: Request, res: Response) => {
+  app.post("/api/exports", requireMerchantAuth, writeRateLimiter, express.json({ limit: "100kb" }), validate({ body: CreateExportSchema }), async (req: Request, res: Response) => {
     try {
       const shop = getMerchantShop(res)!;
       const { type, format, filters } = req.body;
@@ -296,9 +305,11 @@ export function setupDashboardRoutes(app: Express): void {
 
   app.get("/api/exports/:exportId", requireMerchantAuth, validate({ params: ExportIdParamSchema }), async (req: Request, res: Response) => {
     try {
+      const shop = getMerchantShop(res)!;
       const exportId = req.params.exportId as string;
       const exp = await getExport(exportId);
       if (!exp) { res.status(404).json({ error: "Export not found" }); return; }
+      if (exp.merchantDomain !== shop) { res.status(403).json({ error: "Access denied" }); return; }
       res.json(exp);
     } catch (_error) {
       res.status(500).json({ error: "Failed to get export" });
@@ -307,9 +318,11 @@ export function setupDashboardRoutes(app: Express): void {
 
   app.get("/api/exports/:exportId/download", requireMerchantAuth, validate({ params: ExportIdParamSchema }), async (req: Request, res: Response) => {
     try {
+      const shop = getMerchantShop(res)!;
       const exportId = req.params.exportId as string;
       const exp = await getExport(exportId);
       if (!exp || !exp.data) { res.status(404).json({ error: "Export not found or not ready" }); return; }
+      if (exp.merchantDomain !== shop) { res.status(403).json({ error: "Access denied" }); return; }
 
       const contentType = exp.format === "csv" ? "text/csv" : "application/json";
       const extension = exp.format === "csv" ? "csv" : "json";
@@ -329,7 +342,7 @@ export function setupDashboardRoutes(app: Express): void {
    * GET /api/admin/analytics/lifecycle
    * Returns aggregated merchant lifecycle metrics (median TTV, cohort activation).
    */
-  app.get("/api/admin/analytics/lifecycle", requireMerchantAuth, async (_req: Request, res: Response) => {
+  app.get("/api/admin/analytics/lifecycle", requireAdminAuth, async (_req: Request, res: Response) => {
     try {
       const aggregation = await getLifecycleAggregation();
       res.json(aggregation);
@@ -343,7 +356,7 @@ export function setupDashboardRoutes(app: Express): void {
    * GET /api/admin/analytics/lifecycle/:merchantDomain
    * Returns lifecycle data for a single merchant.
    */
-  app.get("/api/admin/analytics/lifecycle/:merchantDomain", requireMerchantAuth, async (req: Request, res: Response) => {
+  app.get("/api/admin/analytics/lifecycle/:merchantDomain", requireAdminAuth, async (req: Request, res: Response) => {
     try {
       const merchantDomain = req.params.merchantDomain as string;
       if (!merchantDomain || !merchantDomain.endsWith(".myshopify.com")) {

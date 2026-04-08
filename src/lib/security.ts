@@ -312,15 +312,20 @@ export function verifyAuditHmac(
 const CSV_INJECTION_CHARS = ["=", "+", "-", "@", "\t", "\r"];
 
 /**
- * Sanitize a CSV field value to prevent formula injection.
+ * Sanitize a CSV field value to prevent formula injection and strip
+ * control characters that could cause issues in spreadsheet applications.
  * If the value starts with a dangerous character, prefix with a single quote.
+ * All ASCII control characters (0x00–0x1F, 0x7F) except \n are stripped.
  */
 export function sanitizeCSVField(value: string): string {
   if (value.length === 0) return value;
-  if (CSV_INJECTION_CHARS.some((ch) => value.startsWith(ch))) {
-    return `'${value}`;
+  // Strip control characters (keep \n — it's handled by CSV quoting)
+  // eslint-disable-next-line no-control-regex
+  const cleaned = value.replace(/[\x00-\x09\x0B-\x1F\x7F]/g, "");
+  if (CSV_INJECTION_CHARS.some((ch) => cleaned.startsWith(ch))) {
+    return `'${cleaned}`;
   }
-  return value;
+  return cleaned;
 }
 
 // ─── URL Validation for Webhook Partners ────────────────────────────────

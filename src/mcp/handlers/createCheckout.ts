@@ -23,6 +23,8 @@ import { notifyAgentCheckout } from "../../services/notificationService.js";
 import { trackAiCart } from "../../services/analyticsService.js";
 import { recordRecommendationToCart } from "../../services/recommendationAnalytics.js";
 import { ServerAnalyticsEvents } from "../../lib/analytics.js";
+import { idempotencyStore } from "../../cache/redisClient.js";
+import crypto from "crypto";
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getCreateCheckoutSessionTool(): Tool {
@@ -53,6 +55,23 @@ export async function handleCreateCheckoutSession(
 
   if (!checkoutProvider) {
     return makeError("Checkout provider not configured");
+  }
+
+  // ── Idempotency: prevent duplicate carts on agent retry ──────────────
+  const agentId = (input as Record<string, unknown>).agent_id as string || "unknown-agent";
+  const itemsHash = crypto.createHash("sha256")
+    .update(JSON.stringify(input.line_items.map(i => ({ v: i.variant_id, q: i.quantity })).sort((a, b) => a.v.localeCompare(b.v))))
+    .digest("hex")
+    .slice(0, 16);
+  const idempotencyKey = `checkout:${input.merchant_domain}:${agentId}:${itemsHash}`;
+  const existing = await idempotencyStore.get(idempotencyKey);
+  if (existing && existing.status === "success") {
+    return makeSuccess({
+      session_id: existing.orderId,
+      status: "created",
+      checkout_url: existing.statusPageUrl,
+      _idempotent: true,
+    });
   }
 
   const toolStartTime = Date.now();
@@ -134,9 +153,22 @@ export async function handleCreateCheckoutSession(
       },
     };
 
+    // Store idempotency record (5 min TTL — covers agent retry window)
+    await idempotencyStore.set(idempotencyKey, {
+      orderId: cart.id,
+      orderName: cart.id,
+      status: "success",
+      statusPageUrl: cart.checkoutUrl,
+      totals: {
+        subtotal: { amount: cart.cost.subtotalAmount.amount, currencyCode: cart.cost.subtotalAmount.currencyCode },
+        tax: cart.cost.totalTaxAmount ? { amount: cart.cost.totalTaxAmount.amount, currencyCode: cart.cost.totalTaxAmount.currencyCode } : null,
+        total: { amount: cart.cost.totalAmount.amount, currencyCode: cart.cost.totalAmount.currencyCode },
+      },
+      processedAt: new Date().toISOString(),
+    }, 300);
+
     // Fire-and-forget: notify merchant about AI agent checkout creation
     if (input.merchant_domain) {
-      const agentId = (input as Record<string, unknown>).agent_id as string || "unknown-agent";
       const totalStr = `${checkoutSession.totals.total.value} ${checkoutSession.totals.total.priceCurrency}`;
       notifyAgentCheckout(
         input.merchant_domain,

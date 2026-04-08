@@ -306,10 +306,12 @@ export class TokenRefreshService {
   /**
    * Schedule a proactive refresh for the given expiry time.
    * Refresh happens REFRESH_BUFFER_MS (2h) before expiry.
+   * Random jitter (0-60s) prevents thundering herd across instances.
    */
   private scheduleRefresh(domain: string, expiresAt: Date): void {
     const refreshAt = expiresAt.getTime() - REFRESH_BUFFER_MS;
-    const delayMs = Math.max(refreshAt - Date.now(), 0);
+    const jitterMs = Math.floor(Math.random() * 60_000); // 0-60s jitter
+    const delayMs = Math.max(refreshAt - Date.now() + jitterMs, 0);
     this.scheduleRefreshIn(domain, delayMs);
   }
 

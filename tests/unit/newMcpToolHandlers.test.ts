@@ -76,6 +76,18 @@ vi.mock("../../src/mcp/ap2Auth.js", () => ({
   validateAP2Token: vi.fn().mockReturnValue({ valid: true, claims: { sub: 'user-123' } }),
 }));
 
+// Mock idempotency store (used by createCheckout handler)
+vi.mock("../../src/cache/redisClient.js", async (importOriginal) => {
+  const actual = await importOriginal() as Record<string, unknown>;
+  return {
+    ...actual,
+    idempotencyStore: {
+      get: (vi.fn() as any).mockResolvedValue(null),
+      set: (vi.fn() as any).mockResolvedValue(undefined),
+    },
+  };
+});
+
 const {
   // Original 4 tools
   handleSearchCatalog,

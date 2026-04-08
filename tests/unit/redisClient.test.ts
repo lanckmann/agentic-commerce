@@ -321,9 +321,9 @@ describe("Redis Client — Configuration", () => {
     expect(REDIS_CLIENT_SRC).toContain("lazyConnect: true");
   });
 
-  test("has retry strategy with max 3 attempts", () => {
+  test("has retry strategy with max 5 attempts", () => {
     expect(REDIS_CLIENT_SRC).toContain("retryStrategy");
-    expect(REDIS_CLIENT_SRC).toContain("times > 3");
+    expect(REDIS_CLIENT_SRC).toContain("times > 5");
   });
 
   test("has key prefix configuration", () => {

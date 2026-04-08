@@ -168,8 +168,9 @@ describe("CSV Injection Prevention", () => {
     expect(sanitizeCSVField("@SUM(A1:A10)")).toBe("'@SUM(A1:A10)");
   });
 
-  test("prefixes tab with single quote", () => {
-    expect(sanitizeCSVField("\t=cmd")).toBe("'\t=cmd");
+  test("strips tab and prefixes remaining dangerous char", () => {
+    // M8: control characters (including tab) are now stripped before injection check
+    expect(sanitizeCSVField("\t=cmd")).toBe("'=cmd");
   });
 
   test("leaves safe values unchanged", () => {

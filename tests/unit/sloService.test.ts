@@ -141,7 +141,8 @@ describe("sloService.ts — rolling histogram", () => {
   });
 
   it("prunes old entries on each access", () => {
-    expect(sloServiceSrc).toContain("prune()");
+    // M1: pruning is now inlined — entries are filtered by cutoff timestamp
+    expect(sloServiceSrc).toContain(".filter((e) => e.ts >= cutoff)");
   });
 });
 

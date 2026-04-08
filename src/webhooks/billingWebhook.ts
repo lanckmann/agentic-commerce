@@ -235,19 +235,25 @@ export function setupBillingWebhook(app: Express, webhookSecret?: string): void 
         return;
       }
 
-      // Respond immediately (Shopify requires fast 200)
-      res.status(200).send("OK");
-
-      // Process asynchronously
+      // SECURITY: Only extract and trust header values AFTER full HMAC verification
       const shopDomain = req.headers["x-shopify-shop-domain"] as string;
-      let payload: AppSubscriptionUpdatePayload;
+      if (!shopDomain || !shopDomain.endsWith(".myshopify.com")) {
+        logger.warn({ shopDomain }, "[BillingWebhook] Invalid or missing shop domain header");
+        res.status(400).json({ error: "Invalid request" });
+        return;
+      }
 
+      let payload: AppSubscriptionUpdatePayload;
       try {
         payload = JSON.parse(rawBody.toString("utf8"));
       } catch {
         logger.error("[BillingWebhook] Failed to parse webhook payload");
+        res.status(400).json({ error: "Invalid payload" });
         return;
       }
+
+      // Respond immediately (Shopify requires fast 200)
+      res.status(200).send("OK");
 
       setImmediate(() => {
         processSubscriptionUpdate(shopDomain, payload).catch((error) => {

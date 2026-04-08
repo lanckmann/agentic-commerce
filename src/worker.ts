@@ -174,21 +174,34 @@ async function createWorkers(): Promise<BullMQWorkerInstance[]> {
 
 // ─── Health Check Server ────────────────────────────────────────────────────
 
+const MEMORY_THRESHOLD_MB = parseInt(process.env.WORKER_MEMORY_LIMIT_MB || "450", 10);
+const QUEUE_BACKLOG_THRESHOLD = parseInt(process.env.WORKER_QUEUE_BACKLOG_THRESHOLD || "500", 10);
+
 function createHealthServer(): http.Server {
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     if (req.url === "/health" && req.method === "GET") {
       const uptime = Math.round((Date.now() - state.startedAt.getTime()) / 1000);
-      const healthy = !state.isShuttingDown;
+      const mem = process.memoryUsage();
+      const heapUsedMB = Math.round(mem.heapUsed / 1024 / 1024);
+      const memoryHealthy = heapUsedMB < MEMORY_THRESHOLD_MB;
+
+      // Detect stuck jobs (active for >5 min likely means a hang)
+      const jobStuck = state.activeJobs > 0 && uptime > 300 && state.processedJobs === 0 && state.failedJobs === 0;
+
+      const healthy = !state.isShuttingDown && memoryHealthy && !jobStuck;
+      const status = state.isShuttingDown ? "shutting_down" : !memoryHealthy ? "memory_pressure" : jobStuck ? "jobs_stuck" : "ok";
 
       res.writeHead(healthy ? 200 : 503, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify({
-          status: healthy ? "ok" : "shutting_down",
+          status,
           workerId: WORKER_ID,
           uptime,
           activeJobs: state.activeJobs,
           processedJobs: state.processedJobs,
           failedJobs: state.failedJobs,
+          heapUsedMB,
+          memoryThresholdMB: MEMORY_THRESHOLD_MB,
         })
       );
     } else if (req.url === "/ready" && req.method === "GET") {

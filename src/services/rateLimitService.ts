@@ -91,6 +91,7 @@ interface InMemoryWindow {
   resetAt: number; // Unix timestamp (ms)
 }
 
+const MAX_IN_MEMORY_WINDOWS = 50_000;
 const inMemoryWindows = new Map<string, InMemoryWindow>();
 
 // Track whether the fallback is currently active (for health check)
@@ -125,6 +126,11 @@ function checkInMemoryRateLimit(
 
   // Expired or missing → start a new window
   if (!window || now >= window.resetAt) {
+    // Evict oldest entries if map exceeds limit
+    if (inMemoryWindows.size >= MAX_IN_MEMORY_WINDOWS) {
+      const firstKey = inMemoryWindows.keys().next().value!;
+      inMemoryWindows.delete(firstKey);
+    }
     window = { count: 1, resetAt: now + config.windowMs };
     inMemoryWindows.set(key, window);
     return {

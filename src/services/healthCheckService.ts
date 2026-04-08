@@ -65,6 +65,11 @@ export interface HealthHistory {
 const APP_VERSION = process.env.APP_VERSION || "1.0.0";
 const startTime = Date.now();
 
+// ── Health Cache (avoid repeated expensive checks) ──────────────
+const HEALTH_CACHE_TTL_MS = 30_000; // 30 seconds
+let cachedHealth: SystemHealth | null = null;
+let cachedHealthAt = 0;
+
 // ── Store ────────────────────────────────────────────────────────
 
 // Health history: TTL = 7 days
@@ -286,8 +291,12 @@ export function checkEnvironment(): ComponentHealth {
 
 // ── Full System Health ───────────────────────────────────────────
 
-/** Run all health checks and return system health */
+/** Run all health checks and return system health (cached for 30s) */
 export async function getSystemHealth(): Promise<SystemHealth> {
+  if (cachedHealth && Date.now() - cachedHealthAt < HEALTH_CACHE_TTL_MS) {
+    return cachedHealth;
+  }
+
   const [redis, shopify, redisDomainHealth] = await Promise.all([
     checkRedis(),
     checkShopifyApi(),
@@ -355,6 +364,10 @@ export async function getSystemHealth(): Promise<SystemHealth> {
 
   // Save to history
   await saveHealthSnapshot(health);
+
+  // Cache result
+  cachedHealth = health;
+  cachedHealthAt = Date.now();
 
   return health;
 }

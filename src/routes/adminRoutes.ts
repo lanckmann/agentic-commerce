@@ -7,6 +7,7 @@ import { Express, Request, Response } from "express";
 import express from "express";
 
 import { requireAdminAuth, validateShopParam } from "../middleware/merchantAuth.js";
+import rateLimit from "express-rate-limit";
 import { validate } from "../schemas/api.schemas.js";
 import {
   HealthHistoryQuerySchema,
@@ -65,6 +66,15 @@ import {
 } from "../services/recommendationEngine.js";
 
 // ─── Setup Admin Routes ──────────────────────────────────────────────
+
+// Rate limiter for admin write endpoints (process, reset, create)
+const adminWriteRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  message: { error: "Too many admin requests, please try again later" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 export function setupAdminRoutes(app: Express): void {
   // ─── Recommendation Analytics API ─────────────────────────────────────
@@ -144,7 +154,7 @@ export function setupAdminRoutes(app: Express): void {
    * POST /api/admin/ab-reset
    * Reset A/B test statistics to start a fresh test.
    */
-  app.post("/api/admin/ab-reset", requireAdminAuth, async (_req: Request, res: Response) => {
+  app.post("/api/admin/ab-reset", requireAdminAuth, adminWriteRateLimiter, async (_req: Request, res: Response) => {
     try {
       await resetABTest();
       res.json({ success: true, message: "A/B test reset successfully" });
@@ -227,7 +237,7 @@ export function setupAdminRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/webhooks/queue/process", requireAdminAuth, validate({ query: WebhookProcessQuerySchema }), async (req: Request, res: Response) => {
+  app.post("/api/webhooks/queue/process", requireAdminAuth, adminWriteRateLimiter, validate({ query: WebhookProcessQuerySchema }), async (req: Request, res: Response) => {
     try {
       const maxJobs = parseInt(String(req.query.max || "50"), 10);
       const result = await processAllPending(maxJobs);
@@ -246,7 +256,7 @@ export function setupAdminRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/webhooks/dlq/:jobId/retry", requireAdminAuth, validate({ params: JobIdParamSchema }), async (req: Request, res: Response) => {
+  app.post("/api/webhooks/dlq/:jobId/retry", requireAdminAuth, adminWriteRateLimiter, validate({ params: JobIdParamSchema }), async (req: Request, res: Response) => {
     try {
       const jobId = req.params.jobId as string;
       const success = await retryDeadLetterJob(jobId);
@@ -256,7 +266,7 @@ export function setupAdminRoutes(app: Express): void {
     }
   });
 
-  app.delete("/api/webhooks/dlq", requireAdminAuth, async (_req: Request, res: Response) => {
+  app.delete("/api/webhooks/dlq", requireAdminAuth, adminWriteRateLimiter, async (_req: Request, res: Response) => {
     try {
       const count = await purgeDeadLetterQueue();
       res.json({ success: true, purged: count });
@@ -287,7 +297,7 @@ export function setupAdminRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/scheduler/tasks", requireAdminAuth, express.json({ limit: "100kb" }), validate({ body: CreateTaskSchema }), async (req: Request, res: Response) => {
+  app.post("/api/scheduler/tasks", requireAdminAuth, adminWriteRateLimiter, express.json({ limit: "100kb" }), validate({ body: CreateTaskSchema }), async (req: Request, res: Response) => {
     try {
       const { id, name, description, cronExpression, handler, config } = req.body;
       const task = await createScheduledTask(id, name, description || "", cronExpression, handler, config);
@@ -319,7 +329,7 @@ export function setupAdminRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/scheduler/tasks/:taskId/run", requireAdminAuth, validate({ params: TaskIdParamSchema }), async (req: Request, res: Response) => {
+  app.post("/api/scheduler/tasks/:taskId/run", requireAdminAuth, adminWriteRateLimiter, validate({ params: TaskIdParamSchema }), async (req: Request, res: Response) => {
     try {
       const taskId = req.params.taskId as string;
       const result = await executeTask(taskId);
@@ -329,7 +339,7 @@ export function setupAdminRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/scheduler/run-due", requireAdminAuth, async (_req: Request, res: Response) => {
+  app.post("/api/scheduler/run-due", requireAdminAuth, adminWriteRateLimiter, async (_req: Request, res: Response) => {
     try {
       const results = await runDueTasks();
       res.json({ results, count: results.length });

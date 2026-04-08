@@ -30,7 +30,7 @@
  *   db:6  audit          "audit:"      TTL: 365d (compliance retention)
  */
 
-import { getRedisClient, RedisConfig, _setDomainClientResolver, type RedisClientType } from "./redisClient.js";
+import { getRedisClient, createRedisConnection, RedisConfig, _setDomainClientResolver, type RedisClientType } from "./redisClient.js";
 import { _setEncryptedDomainClientResolver } from "./encryptedRedisStore.js";
 import { logger } from "../utils/logger.js";
 import type { DomainClientResolver } from "../types/redis.types.js";
@@ -148,23 +148,17 @@ const domainClients = new Map<RedisDomain, RedisClientType>();
 /**
  * Get the Redis client for a specific domain.
  *
- * In prefix-only mode (default): returns the global shared client.
- * In multi-db mode: returns a dedicated client connected to the domain's db index.
- *
- * The domain prefix is NOT applied here — that's the responsibility of
- * DomainRedisStore (or the caller). This just routes to the right connection.
+ * Creates a dedicated connection per domain so that cache, queues,
+ * rate limiting, etc. don't compete for a single socket under load.
+ * In multi-db mode the connections also target different db indices.
  */
 export function getDomainClient(domain: RedisDomain): RedisClientType {
-  if (!USE_MULTI_DB) {
-    return getRedisClient();
-  }
-
-  // Multi-db mode: one connection per db index
   let client = domainClients.get(domain);
   if (client) return client;
 
   const config = DOMAIN_CONFIGS[domain];
-  client = getRedisClient({ db: config.dbIndex } as Partial<RedisConfig>);
+  const dbOverride = USE_MULTI_DB ? { db: config.dbIndex } : {};
+  client = createRedisConnection({ ...dbOverride } as Partial<RedisConfig>);
   domainClients.set(domain, client);
   return client;
 }

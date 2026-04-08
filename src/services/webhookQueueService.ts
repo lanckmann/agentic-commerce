@@ -64,6 +64,11 @@ const DEFAULT_CONFIG: WebhookQueueConfig = {
   deadLetterAfter: 5,
 };
 
+// ── Queue Limits ────────────────────────────────────────────────
+const MAX_DLQ_SIZE = 1_000;       // FIFO eviction beyond this
+const MAX_PENDING_QUEUE_SIZE = 10_000;
+const HANDLER_TIMEOUT_MS = 30_000;  // 30 seconds per handler
+
 // ── Stores ───────────────────────────────────────────────────────
 
 // Job data: TTL = 7 days (retained for debugging)
@@ -134,8 +139,12 @@ export async function enqueueWebhook(
 
   await jobStore.set(webhookId, job);
 
-  // Add to pending queue
+  // Add to pending queue (reject if backlog is too large)
   const queue = (await queueStore.get("pending")) || [];
+  if (queue.length >= MAX_PENDING_QUEUE_SIZE) {
+    await jobStore.delete(webhookId);
+    return { queued: false, jobId: webhookId, reason: "queue_full" };
+  }
   queue.push(webhookId);
   await queueStore.set("pending", queue);
 
@@ -181,7 +190,12 @@ export async function processNextJob(): Promise<WebhookJob | null> {
   const startTime = Date.now();
 
   try {
-    await handler(job);
+    await Promise.race([
+      handler(job),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`Handler timed out after ${HANDLER_TIMEOUT_MS}ms`)), HANDLER_TIMEOUT_MS)
+      ),
+    ]);
 
     // Success
     job.status = "completed";
@@ -211,6 +225,11 @@ export async function processNextJob(): Promise<WebhookJob | null> {
 
       const dlq = (await dlqStore.get("items")) || [];
       dlq.push(jobId);
+      // FIFO eviction: drop oldest entries when DLQ exceeds limit
+      while (dlq.length > MAX_DLQ_SIZE) {
+        const evictedId = dlq.shift()!;
+        await jobStore.delete(evictedId);
+      }
       await dlqStore.set("items", dlq);
 
       await incrementCounter("dead");

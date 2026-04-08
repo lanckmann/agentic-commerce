@@ -19,6 +19,7 @@
  */
 
 import { logger } from "../utils/logger.js";
+import { RedisStore } from "../cache/redisClient.js";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Types
@@ -54,36 +55,53 @@ export interface SLOReport {
 // In-memory metric stores
 // ────────────────────────────────────────────────────────────────────────────
 
-/** Rolling histogram — keeps values for the last `windowMs` milliseconds. */
+/**
+ * Rolling histogram — keeps values for the last `windowMs` milliseconds.
+ * Bounded to MAX_ENTRIES to prevent unbounded memory growth.
+ * Uses insertion sort (O(N) amortised) instead of re-sorting on every percentile query.
+ */
+const MAX_HISTOGRAM_ENTRIES = 10_000;
+
 class RollingHistogram {
   private entries: { ts: number; value: number }[] = [];
+  private sortedValues: number[] = [];
+  private dirty = false;
   constructor(private windowMs: number = 30 * 60_000) {}
 
   record(value: number): void {
     this.entries.push({ ts: Date.now(), value });
-    this.prune();
+    this.dirty = true;
+    // Evict oldest when beyond capacity
+    if (this.entries.length > MAX_HISTOGRAM_ENTRIES) {
+      this.entries.splice(0, this.entries.length - MAX_HISTOGRAM_ENTRIES);
+    }
   }
 
   percentile(p: number): number {
-    this.prune();
-    if (this.entries.length === 0) return 0;
-    const sorted = this.entries.map((e) => e.value).sort((a, b) => a - b);
-    const idx = Math.min(Math.floor(sorted.length * p), sorted.length - 1);
-    return sorted[idx];
+    this.rebuild();
+    if (this.sortedValues.length === 0) return 0;
+    const idx = Math.min(Math.floor(this.sortedValues.length * p), this.sortedValues.length - 1);
+    return this.sortedValues[idx];
   }
 
   count(): number {
-    this.prune();
-    return this.entries.length;
+    this.rebuild();
+    return this.sortedValues.length;
   }
 
-  private prune(): void {
+  private rebuild(): void {
     const cutoff = Date.now() - this.windowMs;
-    this.entries = this.entries.filter((e) => e.ts >= cutoff);
+    if (this.dirty || this.entries.length > 0) {
+      this.entries = this.entries.filter((e) => e.ts >= cutoff);
+      this.sortedValues = this.entries.map((e) => e.value).sort((a, b) => a - b);
+      this.dirty = false;
+    }
   }
 
   reset(): void {
     this.entries = [];
+    this.sortedValues = [];
+    this.dirty = false;
   }
 }
 
@@ -335,6 +353,30 @@ export function resetSLOMetrics(): void {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
+// Redis persistence — snapshot SLO report periodically so dashboards survive restarts
+// ────────────────────────────────────────────────────────────────────────────
+
+const sloSnapshotStore = new RedisStore<SLOReport>("slo:snapshot", 3600); // 1 hour TTL
+
+/** Persist current SLO report to Redis (fire-and-forget). */
+async function persistSLOSnapshot(report: SLOReport): Promise<void> {
+  try {
+    await sloSnapshotStore.set("latest", report);
+  } catch {
+    // Non-critical — in-memory data is authoritative
+  }
+}
+
+/** Retrieve last persisted SLO report (e.g. after process restart). */
+export async function getPersistedSLOReport(): Promise<SLOReport | null> {
+  try {
+    return await sloSnapshotStore.get("latest");
+  } catch {
+    return null;
+  }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
 // Periodic alert check (optional — start in production)
 // ────────────────────────────────────────────────────────────────────────────
 
@@ -343,7 +385,8 @@ let alertInterval: NodeJS.Timeout | null = null;
 export function startSLOAlertLoop(intervalMs = 60_000): void {
   if (alertInterval) return;
   alertInterval = setInterval(() => {
-    getSLOReport(); // triggers logger.warn for at_risk / breached
+    const report = getSLOReport(); // triggers logger.warn for at_risk / breached
+    persistSLOSnapshot(report).catch(() => {});
   }, intervalMs);
 }
 
