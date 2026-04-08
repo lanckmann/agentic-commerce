@@ -101,7 +101,7 @@ jobs:
         run: npm run test:unit
         env:
           NODE_ENV: test
-          LOG_LEVEL: silent
+          LOG_LEVEL: error
           REDIS_URL: redis://localhost:6379
 
       - name: TypeScript check
