@@ -185,6 +185,7 @@ jobs:
           echo "✅ Deployment initiated"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: Wait for deployment to be live
         run: |
@@ -281,6 +282,7 @@ jobs:
           echo "✅ Rollback initiated"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: Notify rollback
         uses: slackapi/slack-github-action@v1.25.0

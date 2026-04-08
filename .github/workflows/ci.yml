@@ -206,13 +206,13 @@ jobs:
         run: npm run test:unit
         env:
           NODE_ENV: test
-          LOG_LEVEL: silent
+          LOG_LEVEL: error
 
       - name: Run API tests
         run: npm run test:api
         env:
           NODE_ENV: test
-          LOG_LEVEL: silent
+          LOG_LEVEL: error
 
   # ───────────────────────────────────────────────────────────────────────
   # STAGE 2.5 — Bundle Size Check
@@ -319,7 +319,7 @@ jobs:
         run: npm run test:coverage
         env:
           NODE_ENV: test
-          LOG_LEVEL: silent
+          LOG_LEVEL: error
           REDIS_URL: redis://localhost:6379
 
       - name: Upload coverage to Codecov
@@ -604,7 +604,7 @@ jobs:
         env:
           NODE_ENV: test
           PORT: 3000
-          LOG_LEVEL: silent
+          LOG_LEVEL: error
           REDIS_URL: redis://localhost:6379
           DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL || 'postgresql://test:test@localhost:5432/test' }}
           SESSION_SECRET: ${{ secrets.SESSION_SECRET || 'ci_session_secret_for_testing_only' }}
@@ -673,13 +673,13 @@ jobs:
         run: npx vitest run tests/contract/mcp-tools.contract.test.ts
         env:
           NODE_ENV: test
-          LOG_LEVEL: silent
+          LOG_LEVEL: error
 
       - name: Run UCP Contract Tests
         run: npx vitest run tests/contract/ucp-capabilities.contract.test.ts
         env:
           NODE_ENV: test
-          LOG_LEVEL: silent
+          LOG_LEVEL: error
 
       - name: Contract tests summary
         if: always()
@@ -720,7 +720,7 @@ jobs:
         run: npx vitest run --coverage
         env:
           NODE_ENV: test
-          LOG_LEVEL: silent
+          LOG_LEVEL: error
 
       - name: Enforce coverage thresholds
         run: |
@@ -978,12 +978,14 @@ jobs:
           echo "Pre-deploy deployment ID: ${PREVIOUS_SHA:-unknown}"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
         continue-on-error: true
 
       - name: Deploy to Railway (staging)
-        run: railway up --detach --environment staging
+        run: railway up --detach --environment staging --service ${{ vars.RAILWAY_SERVICE_ID }}
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: Post-deploy health check (5min window, auto-rollback)
         id: health_check
@@ -1045,6 +1047,7 @@ jobs:
           echo "Post-rollback health: HTTP $STATUS"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: Smoke test staging
         if: success()
@@ -1216,6 +1219,7 @@ jobs:
           echo "Canary instance deployed"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: "Canary: monitor health for 10 minutes"
         id: canary_health
@@ -1277,6 +1281,7 @@ jobs:
           echo "Canary rolled back. Production unchanged."
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       # ── Phase 2: Full rollout (100% traffic) ────────────────────────
       - name: "Full rollout: deploy to all production instances"
@@ -1287,6 +1292,7 @@ jobs:
           echo "Full production deployment initiated"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: "Full rollout: post-deploy health check (5min window)"
         id: prod_health
@@ -1343,6 +1349,7 @@ jobs:
           echo "Post-rollback health: HTTP $STATUS"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: Post-deploy smoke tests
         if: success()
