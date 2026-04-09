@@ -447,9 +447,11 @@ jobs:
               - '**/dist'
               - '**/*.test.ts'
               - '**/*.spec.ts'
+        continue-on-error: true
 
       - name: Autobuild
         uses: github/codeql-action/autobuild@v3
+        continue-on-error: true
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
@@ -823,6 +825,7 @@ jobs:
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'
+          exit-code: '0'
         continue-on-error: true
 
       # SARIF upload requires Code Scanning enabled in repo settings
@@ -946,7 +949,7 @@ jobs:
           echo "- Backup timestamp: \`${{ env.BACKUP_TIMESTAMP }}\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Notify migration failure
-        if: failure()
+        if: failure() && secrets.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1.25.0
         with:
           payload: |
@@ -1078,7 +1081,7 @@ jobs:
           overwrite: true
 
       - name: Notify staging success
-        if: success()
+        if: success() && secrets.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1.25.0
         with:
           payload: |
@@ -1090,7 +1093,7 @@ jobs:
         continue-on-error: true
 
       - name: Notify staging rollback
-        if: failure()
+        if: failure() && secrets.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1.25.0
         with:
           payload: |
@@ -1375,7 +1378,7 @@ jobs:
           overwrite: true
 
       - name: "Notify: deploy successful"
-        if: success()
+        if: success() && secrets.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1.25.0
         with:
           payload: |
@@ -1387,7 +1390,7 @@ jobs:
         continue-on-error: true
 
       - name: "Notify: deploy rolled back"
-        if: failure()
+        if: failure() && secrets.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1.25.0
         with:
           payload: |

@@ -1,0 +1,28 @@
+# Gitleaks configuration — allowlist CI test fallback values
+# These are dummy/placeholder values used as fallbacks when GitHub Secrets
+# are not available (e.g., in forks or new environments).
+# They are NOT real secrets.
+
+title = "Agentic Commerce Engine gitleaks config"
+
+[allowlist]
+  description = "CI workflow test fallback values (not real secrets)"
+  paths = [
+    '''\.gitleaksignore$''',
+  ]
+  regexTarget = "line"
+  regexes = [
+    # Test/CI fallback tokens used in .github/workflows/ci.yml
+    '''shpat_test_token_for_ci''',
+    '''sk-ant-test-key-for-ci''',
+    '''test_api_key''',
+    '''test_api_secret''',
+    '''test_encryption_key_for_ci_32ch''',
+    '''test_hmac_secret_for_ci''',
+    '''test_mcp_api_key''',
+    '''test_storefront_token''',
+    '''ci_session_secret_for_testing_only''',
+    # Test fixture data in unit tests
+    '''test-api-key-\d+''',
+    '''sk-ant-api03-test''',
+  ]
