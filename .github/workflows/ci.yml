@@ -8,7 +8,8 @@
 # ── Required GitHub Secrets ───────────────────────────────────────────────
 #
 # Deployment:
-#   RAILWAY_TOKEN             — Railway CLI token (shared for production + staging)
+#   RAILWAY_TOKEN             — Railway CLI project token for production
+#   RAILWAY_TOKEN_STAGING     — Railway CLI project token for staging
 #   RAILWAY_TOKEN             — Railway CLI token for production environment
 #   STAGING_DATABASE_URL      — PostgreSQL connection string (staging)
 #   PRODUCTION_DATABASE_URL   — PostgreSQL connection string (production)
@@ -975,19 +976,17 @@ jobs:
       - name: Record pre-deploy state
         id: pre_deploy
         run: |
-          PREVIOUS_SHA=$(railway status --environment staging --json 2>/dev/null | jq -r '.deploymentId // empty' || echo "")
+          PREVIOUS_SHA=$(railway status --json 2>/dev/null | jq -r '.deploymentId // empty' || echo "")
           echo "previous_deployment=$PREVIOUS_SHA" >> $GITHUB_OUTPUT
           echo "Pre-deploy deployment ID: ${PREVIOUS_SHA:-unknown}"
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
         continue-on-error: true
 
       - name: Deploy to Railway (staging)
-        run: railway up --detach --environment staging --service ${{ vars.RAILWAY_SERVICE_ID }}
+        run: railway up --detach
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
 
       - name: Post-deploy health check (5min window, auto-rollback)
         id: health_check
@@ -1048,8 +1047,7 @@ jobs:
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 https://staging.agenticcommerce.com/health || echo "000")
           echo "Post-rollback health: HTTP $STATUS"
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
 
       - name: Smoke test staging
         if: success()
@@ -1221,7 +1219,6 @@ jobs:
           echo "Canary instance deployed"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: "Canary: monitor health for 10 minutes"
         id: canary_health
@@ -1283,7 +1280,6 @@ jobs:
           echo "Canary rolled back. Production unchanged."
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       # ── Phase 2: Full rollout (100% traffic) ────────────────────────
       - name: "Full rollout: deploy to all production instances"
@@ -1294,7 +1290,6 @@ jobs:
           echo "Full production deployment initiated"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: "Full rollout: post-deploy health check (5min window)"
         id: prod_health
@@ -1351,7 +1346,6 @@ jobs:
           echo "Post-rollback health: HTTP $STATUS"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
 
       - name: Post-deploy smoke tests
         if: success()

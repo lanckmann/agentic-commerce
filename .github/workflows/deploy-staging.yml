@@ -170,11 +170,8 @@ jobs:
         id: deploy
         run: |
           echo "🚀 Deploying to Railway staging..."
-          
-          # Link to staging project
-          railway link ${{ secrets.RAILWAY_PROJECT_ID_STAGING }}
-          
-          # Deploy and capture deployment ID
+
+          # Deploy and capture deployment ID (project token is pre-linked)
           DEPLOY_OUTPUT=$(railway up --detach 2>&1)
           echo "$DEPLOY_OUTPUT"
           
@@ -184,8 +181,7 @@ jobs:
           
           echo "✅ Deployment initiated"
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
 
       - name: Wait for deployment to be live
         run: |
@@ -270,10 +266,8 @@ jobs:
       - name: Rollback deployment
         run: |
           echo "⚠️ Smoke tests failed - initiating rollback..."
-          
-          railway link ${{ secrets.RAILWAY_PROJECT_ID_STAGING }}
-          
-          # Attempt rollback
+
+          # Attempt rollback (project token is pre-linked)
           railway rollback --yes 2>/dev/null || {
             echo "Rollback command not available, redeploying previous version..."
             railway redeploy --yes 2>/dev/null || true
@@ -281,8 +275,7 @@ jobs:
           
           echo "✅ Rollback initiated"
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
 
       - name: Notify rollback
         uses: slackapi/slack-github-action@v1.25.0
