@@ -1058,7 +1058,7 @@ jobs:
         run: |
           echo "Running smoke tests..."
           curl -sf https://agentic-commerce-staging.up.railway.app/health | jq .
-          curl -sf https://agentic-commerce-staging.up.railway.app/.well-known/ucp.json | jq .status
+          curl -sf https://agentic-commerce-staging.up.railway.app/.well-known/ucp | jq .status
           echo "Smoke tests passed"
 
       - name: Store stable SHA (staging)
@@ -1136,7 +1136,7 @@ jobs:
       - name: "Smoke: UCP discovery"
         run: |
           HTTP_CODE=$(curl -s -o /tmp/ucp.json -w "%{http_code}" --max-time 15 \
-            https://agentic-commerce-staging.up.railway.app/.well-known/ucp.json)
+            https://agentic-commerce-staging.up.railway.app/.well-known/ucp)
           echo "UCP: HTTP $HTTP_CODE"
           if [ "$HTTP_CODE" != "200" ]; then
             echo "::error::UCP endpoint returned HTTP $HTTP_CODE"
@@ -1354,7 +1354,7 @@ jobs:
         run: |
           echo "Production smoke tests..."
           curl -sf https://agenticcommerce.com/health | jq .
-          curl -sf https://agenticcommerce.com/.well-known/ucp.json | jq .status
+          curl -sf https://agenticcommerce.com/.well-known/ucp | jq .status
           curl -sf https://agenticcommerce.com/.well-known/llms.txt | head -5
           echo "All production checks passed"
 
