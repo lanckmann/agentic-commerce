@@ -73,6 +73,7 @@ env:
   NODE_VERSION: '20'
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 # ───────────────────────────────────────────────────────────────────────────
 # STAGE 1 — Code Quality & Linting
@@ -454,7 +455,7 @@ jobs:
         uses: github/codeql-action/analyze@v3
         with:
           category: "/language:${{ matrix.language }}"
-          upload: true
+          upload: false  # Code Scanning not enabled in repo settings
         continue-on-error: true
 
       - name: CodeQL summary
@@ -503,13 +504,15 @@ jobs:
           SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
         continue-on-error: true
 
-      - name: Upload Semgrep SARIF results
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: semgrep-results.sarif
-          category: semgrep
-        continue-on-error: true
+      # SARIF upload requires Code Scanning enabled in repo settings
+      # Skipping until enabled to avoid annotation noise
+      # - name: Upload Semgrep SARIF results
+      #   uses: github/codeql-action/upload-sarif@v3
+      #   if: always()
+      #   with:
+      #     sarif_file: semgrep-results.sarif
+      #     category: semgrep
+      #   continue-on-error: true
 
       - name: Run Semgrep (strict mode - blocking)
         run: |
@@ -822,12 +825,13 @@ jobs:
           severity: 'CRITICAL,HIGH'
         continue-on-error: true
 
-      - name: Upload Trivy results
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: 'trivy-results.sarif'
-        continue-on-error: true
+      # SARIF upload requires Code Scanning enabled in repo settings
+      # - name: Upload Trivy results
+      #   uses: github/codeql-action/upload-sarif@v3
+      #   if: always()
+      #   with:
+      #     sarif_file: 'trivy-results.sarif'
+      #   continue-on-error: true
 
   # ───────────────────────────────────────────────────────────────────────
   # STAGE 6.5 — Database Migrations (BEFORE deployment)
@@ -963,7 +967,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     environment:
       name: staging
-      url: https://staging.agenticcommerce.com
+      url: https://agentic-commerce-staging.up.railway.app
     timeout-minutes: 15
 
     steps:
@@ -991,7 +995,7 @@ jobs:
       - name: Post-deploy health check (5min window, auto-rollback)
         id: health_check
         run: |
-          URL="https://staging.agenticcommerce.com/health"
+          URL="https://agentic-commerce-staging.up.railway.app/health"
           MAX_CHECKS=10          # 10 checks x 30s = 5 minutes
           INTERVAL=30
           FAIL_THRESHOLD=3       # 3 consecutive failures → rollback
@@ -1044,7 +1048,7 @@ jobs:
             || echo "::error::Automatic rollback failed — manual intervention required"
           echo "Rollback command issued. Waiting for stabilization..."
           sleep 30
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 https://staging.agenticcommerce.com/health || echo "000")
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 https://agentic-commerce-staging.up.railway.app/health || echo "000")
           echo "Post-rollback health: HTTP $STATUS"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
@@ -1053,8 +1057,8 @@ jobs:
         if: success()
         run: |
           echo "Running smoke tests..."
-          curl -sf https://staging.agenticcommerce.com/health | jq .
-          curl -sf https://staging.agenticcommerce.com/.well-known/ucp.json | jq .status
+          curl -sf https://agentic-commerce-staging.up.railway.app/health | jq .
+          curl -sf https://agentic-commerce-staging.up.railway.app/.well-known/ucp.json | jq .status
           echo "Smoke tests passed"
 
       - name: Store stable SHA (staging)
@@ -1079,7 +1083,7 @@ jobs:
         with:
           payload: |
             {
-              "text": ":large_green_circle: *Staging deploy successful*\n• Commit: `${{ github.sha }}`\n• By: ${{ github.actor }}\n• <https://staging.agenticcommerce.com/health|Health Check>"
+              "text": ":large_green_circle: *Staging deploy successful*\n• Commit: `${{ github.sha }}`\n• By: ${{ github.actor }}\n• <https://agentic-commerce-staging.up.railway.app/health|Health Check>"
             }
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -1114,7 +1118,7 @@ jobs:
       - name: "Smoke: Health endpoint"
         run: |
           HTTP_CODE=$(curl -s -o /tmp/health.json -w "%{http_code}" --max-time 15 \
-            https://staging.agenticcommerce.com/health)
+            https://agentic-commerce-staging.up.railway.app/health)
           echo "Health: HTTP $HTTP_CODE"
           if [ "$HTTP_CODE" != "200" ]; then
             echo "::error::Health check returned HTTP $HTTP_CODE"
@@ -1132,7 +1136,7 @@ jobs:
       - name: "Smoke: UCP discovery"
         run: |
           HTTP_CODE=$(curl -s -o /tmp/ucp.json -w "%{http_code}" --max-time 15 \
-            https://staging.agenticcommerce.com/.well-known/ucp.json)
+            https://agentic-commerce-staging.up.railway.app/.well-known/ucp.json)
           echo "UCP: HTTP $HTTP_CODE"
           if [ "$HTTP_CODE" != "200" ]; then
             echo "::error::UCP endpoint returned HTTP $HTTP_CODE"
@@ -1144,7 +1148,7 @@ jobs:
       - name: "Smoke: MCP endpoint"
         run: |
           HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 \
-            https://staging.agenticcommerce.com/mcp)
+            https://agentic-commerce-staging.up.railway.app/mcp)
           echo "MCP: HTTP $HTTP_CODE"
           # MCP SSE endpoint should return 200 or 401 (auth required)
           if [ "$HTTP_CODE" = "000" ] || [ "$HTTP_CODE" = "502" ] || [ "$HTTP_CODE" = "503" ]; then
@@ -1156,7 +1160,7 @@ jobs:
       - name: "Smoke: API response time"
         run: |
           TOTAL_TIME=$(curl -s -o /dev/null -w "%{time_total}" --max-time 15 \
-            https://staging.agenticcommerce.com/health)
+            https://agentic-commerce-staging.up.railway.app/health)
           echo "Response time: ${TOTAL_TIME}s"
           SLOW=$(node -e "console.log(Number('$TOTAL_TIME') > 5 ? 'true' : 'false')")
           if [ "$SLOW" = "true" ]; then
