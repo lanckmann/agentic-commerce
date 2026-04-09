@@ -984,7 +984,7 @@ jobs:
         continue-on-error: true
 
       - name: Deploy to Railway (staging)
-        run: railway up --detach
+        run: railway up --detach --service ${{ vars.RAILWAY_SERVICE_ID }}
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
 
@@ -1039,8 +1039,8 @@ jobs:
         if: failure() && steps.health_check.outputs.deploy_status == 'failed'
         run: |
           echo "::warning::ROLLING BACK staging deployment..."
-          railway rollback --environment staging --yes 2>/dev/null \
-            || railway redeploy --environment staging --yes 2>/dev/null \
+          railway rollback --yes 2>/dev/null \
+            || railway redeploy --yes 2>/dev/null \
             || echo "::error::Automatic rollback failed — manual intervention required"
           echo "Rollback command issued. Waiting for stabilization..."
           sleep 30
@@ -1213,8 +1213,7 @@ jobs:
           # Deploy to canary-specific service/replica
           # Railway: use a separate service for canary with traffic weight
           # Fly.io alternative: fly deploy --strategy canary
-          railway up --detach --environment production-canary 2>/dev/null \
-            || railway up --detach --environment production
+          railway up --detach --service ${{ vars.RAILWAY_SERVICE_ID }} 2>/dev/null
           echo "canary_deployed=true" >> $GITHUB_OUTPUT
           echo "Canary instance deployed"
         env:
@@ -1274,8 +1273,7 @@ jobs:
         if: failure() && steps.canary_health.outputs.canary_status == 'failed'
         run: |
           echo "::warning::ROLLING BACK canary deployment..."
-          railway rollback --environment production-canary --yes 2>/dev/null \
-            || railway rollback --environment production --yes 2>/dev/null \
+          railway rollback --yes 2>/dev/null \
             || echo "::error::Canary rollback failed — manual intervention required"
           echo "Canary rolled back. Production unchanged."
         env:
@@ -1286,7 +1284,7 @@ jobs:
         if: success()
         run: |
           echo "Canary passed — promoting to full production rollout..."
-          railway up --detach --environment production
+          railway up --detach --service ${{ vars.RAILWAY_SERVICE_ID }}
           echo "Full production deployment initiated"
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
@@ -1338,7 +1336,7 @@ jobs:
         if: failure() && steps.prod_health.outputs.deploy_status == 'failed'
         run: |
           echo "::error::ROLLING BACK production deployment..."
-          railway rollback --environment production --yes 2>/dev/null \
+          railway rollback --yes 2>/dev/null \
             || echo "::error::Automatic rollback failed — manual intervention required"
           echo "Rollback command issued. Waiting for stabilization..."
           sleep 30

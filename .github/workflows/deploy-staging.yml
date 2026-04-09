@@ -172,7 +172,7 @@ jobs:
           echo "🚀 Deploying to Railway staging..."
 
           # Deploy and capture deployment ID (project token is pre-linked)
-          DEPLOY_OUTPUT=$(railway up --detach 2>&1)
+          DEPLOY_OUTPUT=$(railway up --detach --service ${{ vars.RAILWAY_SERVICE_ID }} 2>&1)
           echo "$DEPLOY_OUTPUT"
           
           # Extract deployment ID if available
