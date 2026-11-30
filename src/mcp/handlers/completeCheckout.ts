@@ -4,7 +4,7 @@
  */
 
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
 import {
   CompleteCheckoutInputSchema,
@@ -28,9 +28,7 @@ import { logger } from "../../utils/logger.js";
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getCompleteCheckoutTool(): Tool {
-  const jsonSchema = zodToJsonSchema(CompleteCheckoutInputSchema, {
-    $refStrategy: "none",
-  });
+  const jsonSchema = z.toJSONSchema(CompleteCheckoutInputSchema, { io: "input" });
 
   return {
     name: "complete_checkout",

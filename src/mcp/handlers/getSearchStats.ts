@@ -4,7 +4,7 @@
  */
 
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
 import {
   GetSearchStatsInputSchema,
@@ -18,9 +18,7 @@ import { getReindexStatus } from "../../services/searchReindexService.js";
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getSearchStatsTool(): Tool {
-  const jsonSchema = zodToJsonSchema(GetSearchStatsInputSchema, {
-    $refStrategy: "none",
-  });
+  const jsonSchema = z.toJSONSchema(GetSearchStatsInputSchema, { io: "input" });
 
   return {
     name: "get_search_stats",

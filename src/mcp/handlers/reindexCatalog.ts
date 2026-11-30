@@ -4,7 +4,7 @@
  */
 
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
 import {
   ReindexCatalogInputSchema,
@@ -17,9 +17,7 @@ import { reindexMerchantCatalog, getReindexStatus } from "../../services/searchR
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getReindexCatalogTool(): Tool {
-  const jsonSchema = zodToJsonSchema(ReindexCatalogInputSchema, {
-    $refStrategy: "none",
-  });
+  const jsonSchema = z.toJSONSchema(ReindexCatalogInputSchema, { io: "input" });
 
   return {
     name: "reindex_catalog",

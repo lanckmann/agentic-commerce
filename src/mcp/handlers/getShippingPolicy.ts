@@ -4,7 +4,7 @@
  */
 
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
 import {
   GetShippingPolicyInputSchema,
@@ -19,9 +19,7 @@ import { logger } from "../../utils/logger.js";
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getGetShippingPolicyTool(): Tool {
-  const jsonSchema = zodToJsonSchema(GetShippingPolicyInputSchema, {
-    $refStrategy: "none",
-  });
+  const jsonSchema = z.toJSONSchema(GetShippingPolicyInputSchema, { io: "input" });
 
   return {
     name: "get_shipping_policy",

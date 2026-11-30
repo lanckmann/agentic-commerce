@@ -4,7 +4,7 @@
  */
 
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
 import {
   GetReturnPolicyInputSchema,
@@ -20,9 +20,7 @@ import { logger } from "../../utils/logger.js";
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getGetReturnPolicyTool(): Tool {
-  const jsonSchema = zodToJsonSchema(GetReturnPolicyInputSchema, {
-    $refStrategy: "none",
-  });
+  const jsonSchema = z.toJSONSchema(GetReturnPolicyInputSchema, { io: "input" });
 
   return {
     name: "get_return_policy",

@@ -49,7 +49,7 @@ export const CreateExportSchema = z.object({
     "analytics_funnel", "analytics_revenue", "audit_logs", "api_usage", "webhook_history",
   ]),
   format: z.enum(["csv", "json"]),
-  filters: z.record(z.unknown()).optional(),
+  filters: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const ExportIdParamSchema = z.object({
@@ -57,7 +57,7 @@ export const ExportIdParamSchema = z.object({
 });
 
 export const ProcessExportSchema = z.object({
-  data: z.array(z.record(z.unknown())).min(0).max(100_000),
+  data: z.array(z.record(z.string(), z.unknown())).min(0).max(100_000),
 });
 
 // ── Scheduler ────────────────────────────────────────────────────
@@ -68,7 +68,7 @@ export const CreateTaskSchema = z.object({
   description: z.string().max(1000).default(""),
   cronExpression: z.string().min(1).max(100),
   handler: z.string().min(1).max(100),
-  config: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const UpdateTaskSchema = z.object({
@@ -76,7 +76,7 @@ export const UpdateTaskSchema = z.object({
   description: z.string().max(1000).optional(),
   cronExpression: z.string().min(1).max(100).optional(),
   enabled: z.boolean().optional(),
-  config: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const TaskIdParamSchema = z.object({

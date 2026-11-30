@@ -19,7 +19,7 @@ export const A2AMessageSchema = z.object({
   intent: A2AIntentSchema
     .describe("The intent/action requested by the sending agent"),
   payload: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .describe("Free-form payload containing intent-specific data"),
   timestamp: z
     .string()
@@ -39,7 +39,7 @@ export const A2AResponseSchema = z.object({
   in_reply_to: z.string(),
   status: z.enum(["success", "error", "pending", "not_supported"]),
   intent: A2AIntentSchema,
-  result: z.record(z.unknown()),
+  result: z.record(z.string(), z.unknown()),
   timestamp: z.string().datetime(),
 });
 

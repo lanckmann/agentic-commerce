@@ -137,8 +137,8 @@ export function validateEnv(): Env {
     return parsed;
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {
-      const fieldErrors = error.errors.map((err: { path: (string | number)[]; message: string }) => {
-        const path = err.path.join(".");
+      const fieldErrors = error.issues.map((err) => {
+        const path = err.path.map(String).join(".");
         return `  - ${path}: ${err.message}`;
       });
       const message =

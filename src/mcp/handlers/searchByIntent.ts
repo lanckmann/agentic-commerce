@@ -4,7 +4,7 @@
  */
 
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
 import {
   SearchByIntentInputSchema,
@@ -23,9 +23,7 @@ import { ToolResult, makeError, makeSuccess } from "./types.js";
 import { handleSearchCatalog } from "./searchCatalog.js";
 
 export function getSearchByIntentTool(): Tool {
-  const jsonSchema = zodToJsonSchema(SearchByIntentInputSchema, {
-    $refStrategy: "none",
-  });
+  const jsonSchema = z.toJSONSchema(SearchByIntentInputSchema, { io: "input" });
 
   return {
     name: "search_by_intent",

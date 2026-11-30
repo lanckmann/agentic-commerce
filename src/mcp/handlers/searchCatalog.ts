@@ -4,7 +4,7 @@
  */
 
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
 import {
   SearchCatalogInputSchema,
@@ -26,9 +26,7 @@ import { getRecommendationEngine } from "../../services/recommendationEngine.js"
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getSearchCatalogTool(): Tool {
-  const jsonSchema = zodToJsonSchema(SearchCatalogInputSchema, {
-    $refStrategy: "none",
-  });
+  const jsonSchema = z.toJSONSchema(SearchCatalogInputSchema, { io: "input" });
 
   return {
     name: "search_catalog",

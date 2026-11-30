@@ -4,7 +4,7 @@
  */
 
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
 import {
   CreateCheckoutSessionInputSchema,
@@ -28,9 +28,7 @@ import crypto from "crypto";
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getCreateCheckoutSessionTool(): Tool {
-  const jsonSchema = zodToJsonSchema(CreateCheckoutSessionInputSchema, {
-    $refStrategy: "none",
-  });
+  const jsonSchema = z.toJSONSchema(CreateCheckoutSessionInputSchema, { io: "input" });
 
   return {
     name: "create_checkout_session",

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
 
 const MissingDataLiteral = z.literal("MISSING_DATA");
 
@@ -35,7 +34,7 @@ export const ProductFactsSchema = z.object({
   dimensions: DimensionsSchema,
   weight: WeightSchema.describe("Weight object or MISSING_DATA"),
   materials: StringArrayOrMissing.describe("Array of materials or MISSING_DATA"),
-  quantitativeSpecs: z.record(z.union([z.string(), z.number()])).describe("Key-value pairs of quantitative specifications"),
+  quantitativeSpecs: z.record(z.string(), z.union([z.string(), z.number()])).describe("Key-value pairs of quantitative specifications"),
 });
 
 export const EstimatedDeliverySchema = z.union([
@@ -85,8 +84,5 @@ export const SemanticToolInputSchema = z.object({
 export type SemanticToolInput = z.infer<typeof SemanticToolInputSchema>;
 
 export function getToolJsonSchema(): Record<string, unknown> {
-  return zodToJsonSchema(SemanticToolInputSchema, {
-    name: "SemanticToolInput",
-    $refStrategy: "none",
-  });
+  return z.toJSONSchema(SemanticToolInputSchema, { io: "input" });
 }

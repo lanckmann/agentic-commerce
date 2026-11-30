@@ -4,7 +4,7 @@
  */
 
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
 import {
   WriteMetafieldsInputSchema,
@@ -19,9 +19,7 @@ import { logger } from "../../utils/logger.js";
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getWriteMetafieldsTool(): Tool {
-  const jsonSchema = zodToJsonSchema(WriteMetafieldsInputSchema, {
-    $refStrategy: "none",
-  });
+  const jsonSchema = z.toJSONSchema(WriteMetafieldsInputSchema, { io: "input" });
 
   return {
     name: "write_metafields",

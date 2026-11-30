@@ -4,7 +4,7 @@
  */
 
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 
 import {
   GetOrderStatusInputSchema,
@@ -19,9 +19,7 @@ import { logger } from "../../utils/logger.js";
 import { ToolResult, makeError, makeSuccess } from "./types.js";
 
 export function getGetOrderStatusTool(): Tool {
-  const jsonSchema = zodToJsonSchema(GetOrderStatusInputSchema, {
-    $refStrategy: "none",
-  });
+  const jsonSchema = z.toJSONSchema(GetOrderStatusInputSchema, { io: "input" });
 
   return {
     name: "get_order_status",
