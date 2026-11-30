@@ -76,8 +76,8 @@ Le détail des modules est dans [ARCHITECTURE.md](ARCHITECTURE.md).
 Prérequis : Docker, Node.js 20 ou plus récent, un compte Shopify Partner et une clé d'API Anthropic.
 
 ```bash
-git clone https://github.com/lanckmann/agentic-commerce-engine.git
-cd agentic-commerce-engine
+git clone https://github.com/lanckmann/agentic-commerce.git
+cd agentic-commerce
 cp .env.example .env        # puis renseigner les clés
 make dev                    # PostgreSQL, Redis, Jaeger, backend et frontend
 make dev-db-migrate
