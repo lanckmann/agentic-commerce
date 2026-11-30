@@ -6,7 +6,7 @@ WORKDIR /app
 # Install OpenSSL for Prisma
 RUN apk add --no-cache openssl
 
-COPY package*.json ./
+COPY package*.json .npmrc ./
 COPY prisma/ ./prisma/
 
 RUN npm ci || (rm -rf node_modules && npm install --no-audit)
