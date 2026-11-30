@@ -48,10 +48,10 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [master, develop]
+    branches: [main, develop]
     tags: ['v*']
   pull_request:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
   schedule:
     # Weekly dependency audit every Monday at 06:00 UTC
@@ -70,6 +70,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  SLACK_CONFIGURED: ${{ secrets.SLACK_WEBHOOK_URL != '' }}
   NODE_VERSION: '20'
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
@@ -949,7 +950,7 @@ jobs:
           echo "- Backup timestamp: \`${{ env.BACKUP_TIMESTAMP }}\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Notify migration failure
-        if: failure() && secrets.SLACK_WEBHOOK_URL != ''
+        if: failure() && env.SLACK_CONFIGURED == 'true'
         uses: slackapi/slack-github-action@v1.25.0
         with:
           payload: |
@@ -1081,7 +1082,7 @@ jobs:
           overwrite: true
 
       - name: Notify staging success
-        if: success() && secrets.SLACK_WEBHOOK_URL != ''
+        if: success() && env.SLACK_CONFIGURED == 'true'
         uses: slackapi/slack-github-action@v1.25.0
         with:
           payload: |
@@ -1093,7 +1094,7 @@ jobs:
         continue-on-error: true
 
       - name: Notify staging rollback
-        if: failure() && secrets.SLACK_WEBHOOK_URL != ''
+        if: failure() && env.SLACK_CONFIGURED == 'true'
         uses: slackapi/slack-github-action@v1.25.0
         with:
           payload: |
@@ -1378,7 +1379,7 @@ jobs:
           overwrite: true
 
       - name: "Notify: deploy successful"
-        if: success() && secrets.SLACK_WEBHOOK_URL != ''
+        if: success() && env.SLACK_CONFIGURED == 'true'
         uses: slackapi/slack-github-action@v1.25.0
         with:
           payload: |
@@ -1390,7 +1391,7 @@ jobs:
         continue-on-error: true
 
       - name: "Notify: deploy rolled back"
-        if: failure() && secrets.SLACK_WEBHOOK_URL != ''
+        if: failure() && env.SLACK_CONFIGURED == 'true'
         uses: slackapi/slack-github-action@v1.25.0
         with:
           payload: |
